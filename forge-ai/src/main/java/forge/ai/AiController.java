@@ -739,6 +739,8 @@ public class AiController {
                     }
                     // check for lands with no mana abilities
                     if (max_inc > 0) {
+                        final byte currentColors = ColorSet.fromNames(
+                                ComputerUtilCost.getAvailableManaColors(player, List.of())).getColor();
                         final CardCollection spellEnablingLands = new CardCollection();
                         for (final Card land : nonTappedLands) {
                             final int manaIncrease = manaIncreaseByLand.getOrDefault(land, 0);
@@ -750,9 +752,9 @@ public class AiController {
                             for (final Card spell : landDropSpellCandidates) {
                                 // TODO make this work better with split cards and Monocolored Hybrid
                                 final ManaCost cost = spell.getManaCost();
-                                // Check the incremental CMC using this land's contribution, then verify colors.
-                                final boolean newlyCastable = (cost.getCMC() - mana_available)
-                                        * (cost.getCMC() - mana_available - manaIncrease - 1) < 0
+                                // The land can supply missing mana or a missing color needed to cast the spell.
+                                final boolean newlyCastable = (cost.getCMC() <= mana_available + manaIncrease
+                                        && (cost.getCMC() > mana_available || !cost.canBePaidWithAvailable(currentColors)))
                                         || (cost.countX() > 0 && cost.getCMC() >= mana_available);
                                 if (!newlyCastable) {
                                     continue;
