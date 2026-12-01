@@ -315,7 +315,7 @@ public class RogueFlowTest extends AITest {
     @Test
     public void aLostBattleStillCountsChaosForNarset() {
         start(NodePlanebound.class);
-        RogueWinLoseController result = fight(false);
+        RogueWinLoseController result = fight(false, 0);
         RogueMetaProgress progress = RogueMetaProgress.getInstance();
         int level = progress.getNPCLevel(NPC.NARSET.id);
         run.setLastMatchData(new RogueRun.LastMatchData(1, 0));
