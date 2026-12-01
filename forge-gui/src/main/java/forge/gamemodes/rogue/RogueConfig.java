@@ -231,6 +231,7 @@ public class RogueConfig {
         // Set metadata
         rogueDeck.setDescription(meta.getProperty("description", ""));
         rogueDeck.setThemeDescription(meta.getProperty("theme", ""));
+        rogueDeck.setContributor(meta.getProperty("contributor"));
         rogueDeck.setAvatarIndex(Integer.parseInt(meta.getProperty("avatarIndex", "1")));
         rogueDeck.setSleeveIndex(Integer.parseInt(meta.getProperty("sleeveIndex", "1")));
         rogueDeck.setLandEdition(meta.getProperty("landEdition", ""));
@@ -429,6 +430,11 @@ public class RogueConfig {
 
         // Parse metadata as key-value pairs
         FileSection metadata = FileSection.parse(metadataLines, FileSection.EQUALS_KV_SEPARATOR);
+
+        // Saved paths still load retired decks directly.
+        if (metadata.getBoolean("retired")) {
+            return null;
+        }
 
         // Extract required metadata
         String planeboundName = metadata.get("name", "Unknown Planebound");
