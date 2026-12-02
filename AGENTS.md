@@ -48,8 +48,25 @@ This repository is a Java 17+ multi-module Maven project (Forge / Rogue Commande
 - Never use destructive git commands unless explicitly requested.
 - Do not create commits unless explicitly requested.
 
+## Forge chat titles
+
+For new Codex chats in this repository or its linked worktrees, apply the following naming rule. Once the first concrete user task is clear, use the chat rename tool, if available, to rename the current chat once. Preserve any title the user supplied or set manually.
+
+Build the title from these parts in order, joining the applicable parts with ` | `:
+
+1. Add `RC` when the task is about Rogue Commander.
+2. Add one task type:
+   - `Bugfix` for fixing a bug.
+   - `Content` for updating or changing content.
+   - `Feature` for adding a feature.
+   - `Improvement`, `Change`, or `Refactoring` when one of those better describes the task. Omit the type if none fits.
+3. End with a short, specific description of the task or issue. If neither prefix applies, use the description alone.
+
+Example: `RC | Bugfix | user decks loaded instead of rogue decks`
+
 ## Git branch naming
 
+- The main branch is `master`.
 - Use one topic branch per follow-up PR/MR; related changes can share a branch when they form one coherent review topic.
 - Name new branches with one prefix followed by a short lowercase topic with hyphens:
   - `feature/<topic>` for new functionality on standalone Rogue Commander-descended branches, including features also intended for Forge.
@@ -67,79 +84,10 @@ This repository is a Java 17+ multi-module Maven project (Forge / Rogue Commande
 - `forge-gui-desktop`: Swing desktop app and many tests.
 - `forge-gui-mobile`, `forge-gui-mobile-dev`, `forge-gui-android`, `forge-gui-ios`: mobile stacks.
 
-## Build / lint / test commands
+## Build, tests, and launch setup
 
-Run from repository root unless noted.
-
-### Setup
-
-- `mvn -v` - verify Maven and Java toolchain.
-- `mvn -U -B clean -P windows-linux install` - initial dependency/bootstrap build profile.
-
-### Full project
-
-- `mvn clean install` - full clean build with tests.
-- `mvn test` - run tests only.
-- `mvn validate` - run validation phase (includes checkstyle execution in this repo).
-- `mvn checkstyle:check` - run checkstyle directly.
-- `mvn clean install -DskipTests` - package while skipping test execution.
-- `mvn clean install -Dmaven.test.skip=true` - skip test compilation and execution.
-
-### Module-targeted builds
-
-- `mvn -pl forge-gui-desktop -am clean install` - desktop module with required dependencies.
-- `mvn -pl forge-gui-android -am clean install` - android module with dependencies.
-- `mvn -pl forge-game -am test` - test a specific module and upstream modules.
-- Preferred default when explicitly asked to run tests from an IntelliJ PowerShell terminal:
-  `mvn --% -pl forge-gui-desktop -am -U -B clean test`
-
-### Run a single test class (important)
-
-- Direct single-class execution in this repo can be unreliable with the current TestNG/PowerMock setup, especially from IntelliJ's built-in TestNG runner.
-- Prefer the module-scoped default above unless the user specifically asks for narrower targeting.
-- If narrowing to a class from a PowerShell terminal, start from:
-  `mvn --% -pl forge-gui-desktop -am -Dtest=GameEventSerializationTest -Dsurefire.failIfNoSpecifiedTests=false test`
-
-### Run a single test method (important)
-
-- If method-level targeting is explicitly requested from a PowerShell terminal, start from:
-  `mvn --% -pl forge-gui-desktop -am -Dtest=GameEventSerializationTest#testAllGameEventFieldsAreSerializable -Dsurefire.failIfNoSpecifiedTests=false test`
-
-### Test framework notes
-
-- Tests use TestNG annotations (`org.testng.annotations.Test`) in this codebase.
-- Surefire is configured in root `pom.xml` and adds required JVM `--add-opens` flags.
-- CI runs `mvn -U -B clean test` (see `.github/workflows/test-build.yaml`).
-- IntelliJ's built-in TestNG runner may fail to discover or execute some Forge tests; prefer Maven/Surefire-based runs from the terminal.
-
-### Test placement and scope
-
-- Existing tests are concentrated in `forge-gui-desktop/src/test/java`.
-- Current distribution is heavily skewed toward `forge-gui-desktop`; `forge-gui` currently has no test tree, and `forge-game` only has a very small number of tests.
-- When adding tests for logic in `forge-gui` or Rogue Commander code, prefer placing them in `forge-gui-desktop/src/test/java` unless there is already a stronger module-local test pattern in the touched module.
-- Mirror the production package in the test package when possible (for example `forge.gamemodes.rogue.*` tests under `forge-gui-desktop/src/test/java/forge/gamemodes/rogue/`).
-- Many files under `src/test/java` are shared test infrastructure or harness utilities, not standalone test classes; do not assume every file there should contain `@Test` methods.
-- The existing suite mainly covers simulation/integration flows, AI behavior, card database loading/mocking, deck parsing/generation, helper/logic classes, and contract-style checks such as serialization.
-- Direct Swing/UI coverage exists, but it is sparse and not the dominant pattern; do not default to button-click or window-visibility tests when a logic-level test would cover the change more reliably.
-- Minimal-logic or data-oriented classes are usually tested only when they protect an important contract or regression surface (for example serialization/network behavior), not by default just because a class exists.
-- If a test needs loaded cards, `FModel`, or card database access, prefer extending the existing card test bases such as `CardMockTestCase` or `CardDbCardMockTestCase` instead of building custom bootstrap code.
-
-### Running the application
-
-- Desktop entry point: `forge.view.Main` in `forge-gui-desktop`.
-- Mobile dev entry point: `forge.app.Main` in `forge-gui-mobile-dev`.
-
-Minimum desktop VM options for production-style launches:
-
-```text
--Xms768m -XX:+UseParallelGC -Dsun.java2d.xrender=false --add-opens java.base/java.util=ALL-UNNAMED --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.lang.reflect=ALL-UNNAMED --add-opens java.base/java.text=ALL-UNNAMED --add-opens java.desktop/java.awt.font=ALL-UNNAMED --add-opens java.base/jdk.internal.misc=ALL-UNNAMED --add-opens java.base/sun.nio.ch=ALL-UNNAMED --add-opens java.base/java.nio=ALL-UNNAMED --add-opens java.base/java.math=ALL-UNNAMED --add-opens java.base/java.util.concurrent=ALL-UNNAMED --add-opens java.desktop/java.awt=ALL-UNNAMED --add-opens java.base/java.net=ALL-UNNAMED --add-opens java.desktop/javax.swing=ALL-UNNAMED --add-opens java.desktop/java.beans=ALL-UNNAMED --add-opens java.desktop/javax.swing.border=ALL-UNNAMED -Dio.netty.tryReflectionSetAccessible=true
-```
-
-Recommended desktop VM options for development:
-
-```text
--Xms2g -Xmx4g -XX:+UseG1GC -Dsun.java2d.xrender=false --add-opens java.base/java.util=ALL-UNNAMED --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.lang.reflect=ALL-UNNAMED --add-opens java.base/java.text=ALL-UNNAMED --add-opens java.desktop/java.awt.font=ALL-UNNAMED --add-opens java.base/jdk.internal.misc=ALL-UNNAMED --add-opens java.base/sun.nio.ch=ALL-UNNAMED --add-opens java.base/java.nio=ALL-UNNAMED --add-opens java.base/java.math=ALL-UNNAMED --add-opens java.base/java.util.concurrent=ALL-UNNAMED --add-opens java.desktop/java.awt=ALL-UNNAMED --add-opens java.base/java.net=ALL-UNNAMED --add-opens java.desktop/javax.swing=ALL-UNNAMED --add-opens java.desktop/java.beans=ALL-UNNAMED --add-opens java.desktop/javax.swing.border=ALL-UNNAMED -Dio.netty.tryReflectionSetAccessible=true
-```
+- When builds or tests are authorized, consult the [build and testing guide](docs/Development/Build-and-Testing.md) for Maven commands, test scope, and test harness guidance.
+- For IDE setup, launch configurations, and JVM flags, see the [IntelliJ setup guide](docs/Development/IntelliJ-setup/IntelliJ-setup.md).
 
 ## Code style and conventions
 
@@ -209,42 +157,14 @@ These are mandatory when touching Rogue Commander code.
 - AI behavior is concentrated in `forge-ai`, especially `AiController`, `ComputerUtil*`, `SpellAbilityAi`, and `simulation/`.
 - Card interactions are usually implemented through triggers, static abilities, replacement effects, and state-based handling rather than ad hoc controller logic.
 
-## Card scripting rules (when editing `forge-gui/res/cardsfolder`)
+## Card scripting
 
-- Card filenames use lowercase letters and underscores for spaces, with special characters omitted.
-- Preserve Unix (LF) line endings in card scripts.
-- Use empty lines only between multiple card faces.
-- Separate multiple card faces with `ALTERNATE` on its own line and use `AlternateMode:{CardStateName}` on the front face.
-- Keep AI-related SVars immediately before the `Oracle:` line.
-- Treat `Oracle:` text as generated content; implement behavior through the script fields rather than the Oracle line.
-- Avoid explicitly writing default parameters; keep scripts concise.
-- Plane static abilities must include `EffectZone$ Command`; other static effects operating from the Command zone need the same qualification.
-- Plane chaos triggers should use `TriggerZones$ Command`.
-- Zone-qualified `Valid...` SVar tokens must use compact syntax followed by a space before the card validity expression, for example `TriggeredCardController$ValidGraveyard Spirit.YouCtrl`.
-- For triggered targeting tied to the triggering card's controller, use the established `TargetingPlayer$ TriggeredCardController | TargetsWithDefinedController$ TriggeredCardController` pattern when appropriate.
-- Keep script files concise and aligned with existing card script conventions.
-
-Detailed scripting references are under `docs/Card-scripting-API/`, including:
-
-- `Card-scripting-API.md`
-- `AbilityFactory.md`
-- `Triggers.md`
-- `Statics.md`
-- `Replacements.md`
-- `Costs.md`
-- `Targeting.md`
-- `Restrictions.md`
+Before editing card scripts under `forge-gui/res/cardsfolder`, read the [card scripting conventions](docs/Card-scripting-API/Card-scripting-API.md#conventions). Use the same guide to find the syntax reference for the behavior you are changing.
 
 ## Platform and environment notes
 
-- Java 17+ is required.
-- Maven 3.8.1+ is required.
-- IntelliJ setup guidance is in `docs/Development/IntelliJ-setup/IntelliJ-setup.md`.
-- Android work must respect current SDK/tooling expectations visible in `.github/workflows/test-android-build.yml`.
-- Be careful with Android API compatibility; apparently available JDK methods may still be unsupported on Android targets (for example, `StringBuilder.isEmpty()`).
-- Current Android tooling expects Build Tools 35.0.0, Android 15 / API 35, and ProGuard 7.6.0; verify CI configuration before changing these versions.
-- ProGuard/tooling details in `CONTRIBUTING.md` and CI files are relevant when touching Android packaging.
-- Mobile platforms use LibGDX; check the established mobile patterns before changing rendering or lifecycle behavior.
+- Before changing Android builds or packaging, read the [Android build guide](docs/Development/Android-Builds.md) and check the linked CI configuration. Verify Java API compatibility for code that ships on Android.
+- Mobile platforms use LibGDX. Check existing mobile patterns before changing rendering or lifecycle behavior.
 - Art assets added to the project should be copyright-free / public domain per repo guidance.
 
 ## Agent workflow recommendations
@@ -256,15 +176,6 @@ Detailed scripting references are under `docs/Card-scripting-API/`, including:
 - When summarizing results, include touched file paths and any commands executed.
 - When drafting commits, follow the conventions used by recent repository commits.
 - For setup or IDE-specific troubleshooting, consult `CONTRIBUTING.md` and the documentation under `docs/Development/`.
-
-## Environment baseline
-
-- Java: 17+
-- Maven: 3.8.1+
-- Main branch: `master`
-- Desktop entry point: `forge.view.Main`
-- Mobile dev entry point: `forge.app.Main`
-
 
 ## Additional local references
 

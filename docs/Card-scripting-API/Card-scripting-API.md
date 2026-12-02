@@ -17,8 +17,6 @@ Oracle:
 * It has a Power-Toughness of 2/2.
 * It will not display any additional text in the card's template.
 
-If a card has two faces, use AlternateMode:{CardStateName} in the front face and separate both by a new line with the text `ALTERNATE`.
-
 There are a few other properties that will appear in many cards. These can all be used across different faces - with `AI` and related `Deck`-variants being the exception:
 
 | Property | Description
@@ -47,12 +45,22 @@ There are a few other properties that will appear in many cards. These can all b
 Metadata like rarity gets placed in edition definition files. These can be found at */res/editions* path.
 
 ## Conventions
-- filename: all lowercase, skip special characters, underscore for spaces
-- Unix(LF) line endings
-- use empty lines only when separating multiple faces on a card
-- AI SVars right before the Oracle
-- try to avoid writing default params to keep scripts concise
-  - e.g. just `SP$ Draw` instead of `SP$ Draw | Defined$ You | NumCards$ 1`
+
+- Card filenames use lowercase letters and underscores for spaces, with special characters omitted.
+- Preserve Unix (LF) line endings in card scripts.
+- Use empty lines only between multiple card faces.
+- Separate multiple card faces with `ALTERNATE` on its own line and use `AlternateMode:{CardStateName}` on the front face.
+- Keep AI-related SVars immediately before the `Oracle:` line.
+- Treat `Oracle:` text as generated content; implement behavior through the script fields rather than the Oracle line.
+- Avoid explicitly writing default parameters; keep scripts concise.
+  - For example, use `SP$ Draw` instead of `SP$ Draw | Defined$ You | NumCards$ 1`.
+- Plane static abilities must include `EffectZone$ Command`; other static effects operating from the Command zone need the same qualification.
+- Plane chaos triggers should use `TriggerZones$ Command`.
+- Zone-qualified `Valid...` SVar tokens must use compact syntax followed by a space before the card validity expression, for example `TriggeredCardController$ValidGraveyard Spirit.YouCtrl`.
+- For triggered targeting tied to the triggering card's controller, use the established `TargetingPlayer$ TriggeredCardController | TargetsWithDefinedController$ TriggeredCardController` pattern when appropriate.
+- Keep script files concise and aligned with existing card script conventions.
+
+See the references for [costs](Costs.md), [targeting](Targeting.md), and [restrictions](Restrictions.md) for more examples.
 
 ## Checking scripts
 The card-script linter checks scripts against the engine code and finds mistakes such as misspelt parameters. It runs automatically on every pull request that changes card scripts, but it is recommended to run it yourself before you open a pull request. [Card-script linting](../Development/Card-Script-Linting.md) explains how to run it and what its findings mean.

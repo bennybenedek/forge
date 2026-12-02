@@ -1,3 +1,17 @@
+# Android builds
+
+## Toolchain and API compatibility
+
+- Install Android SDK Build Tools 35.0.0, Platform Tools, and Android 15 (API 35). Check the [Android CI workflow](../../.github/workflows/test-android-build.yml) for the current toolchain before changing SDK versions or build profiles.
+- ProGuard 7.6.0 is bundled at `forge-gui-android/tools/proguard.jar`. See [CONTRIBUTING.md](../../CONTRIBUTING.md#android) for Android setup and tooling details.
+- Shared code also runs on Android. Verify Java APIs against the supported Android versions before using them. For example, `StringBuilder.isEmpty()` may be available in the JDK used to compile Forge but unavailable on supported Android devices.
+
+## Release packaging
+
+For the standalone fork, follow the [Rogue Commander Android release guide](Rogue-Commander-Android.md).
+
+### Upstream Forge release notes
+
 In order to build and sign the android release, you will need the `forge.keystore` file (which is not present in the repository).  This file will need to be placed in the `forge-gui-android` folder.  This file should **never** be committed to the repository.
 
 In preparation for the android release, update the version recorded in the following files:
