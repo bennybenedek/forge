@@ -338,7 +338,7 @@ public class ViewWinLose implements IWinLoseView<FButton> {
     @Override
     public List<PaperCard> showCardRewardDialog(String title, List<PaperCard> cards, int maxSelections,
                                                   String rerollLabel, boolean rerollEnabled, int gold) {
-        return new CardRewardDialog(title, cards, maxSelections, rerollLabel, rerollEnabled, gold).show();
+        return new CardRewardDialog(title, cards, maxSelections, rerollLabel, 0, rerollEnabled, gold).show();
     }
 
     /**
