@@ -14,6 +14,8 @@ import forge.game.ability.AbilityUtils;
 import forge.game.ability.ApiType;
 import forge.game.card.CardLists;
 import forge.game.cost.Cost;
+import org.mockito.MockedStatic;
+import org.mockito.Mockito;
 import org.testng.AssertJUnit;
 import org.testng.SkipException;
 import org.testng.annotations.AfterClass;
@@ -3545,10 +3547,19 @@ public class AiReportScenarioTest extends AITest {
                 c -> { c.bf("Phelia, Exuberant Shepherd", c.ai); c.bf("Elvish Visionary", c.ai); c.bf("Hill Giant", c.opp); },
                 c -> c.attackers().stream().anyMatch(a -> a.getName().startsWith("Phelia")) ? "AI attacked with Phelia, counting on an exile that goes to Elvish Visionary" : null));
         // #13104: with only two-drops in hand the tapped shockland and Dryad Arbor are equal on mana; the sick Arbor goes first
-        l.add(play("13104-dryad-arbor-first", "Ledgewalker, Daybreak Coronet, Dryad Arbor, Horizon Canopy and Temple Garden in hand on turn one", Fid.APPROX,
-                M1, true, "Dryad Arbor", c -> {
+        l.add(new Scenario("13104-dryad-arbor-first", "Ledgewalker, Daybreak Coronet, Dryad Arbor, Horizon Canopy and Temple Garden in hand on turn one", Fid.APPROX,
+                M1, true, c -> {
                     c.hand("Silhana Ledgewalker", c.ai); c.hand("Daybreak Coronet", c.ai); c.hand("Dryad Arbor", c.ai);
                     c.hand("Horizon Canopy", c.ai); c.hand("Temple Garden", c.ai);
+                }, c -> {
+                    // Standalone disables the planner by default. Isolate its choice from FlatMC land rollouts.
+                    try (MockedStatic<AiProfileUtil> profile = Mockito.mockStatic(AiProfileUtil.class, Mockito.CALLS_REAL_METHODS)) {
+                        profile.when(() -> AiProfileUtil.getBoolProperty(c.ai, AiProps.LAND_PLANNER)).thenReturn(true);
+                        profile.when(() -> AiProfileUtil.getBoolProperty(c.ai, AiProps.FLAT_MC_LAND_CHOICE)).thenReturn(false);
+                        final List<Card> lands = c.landPlays();
+                        return !lands.isEmpty() && "Dryad Arbor".equals(lands.get(0).getName())
+                                ? null : "expected Dryad Arbor as the first land, got " + lands;
+                    }
                 }));
         // #13125: Domain wants basic land types, a fetch or a land drop that adds none is a wasted one - but not at the cost of the colour a spell in hand is waiting for
         l.add(new Scenario("13125-domain-fetch", "Arid Mesa fetches Indatha Triome (a new basic type) with Leyline Binding in hand, not Temple Garden (nothing new)", Fid.EXACT, M1, true,
