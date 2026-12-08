@@ -1,53 +1,129 @@
 package forge.gamemodes.rogue;
 
+import com.google.common.collect.HashMultiset;
+import com.google.common.collect.Multiset;
 import forge.card.CardAiHints;
 import forge.card.ColorSet;
 import forge.card.DeckHints;
-import forge.card.ICardFace;
 import forge.deck.CommanderBracketCalculator;
 import forge.deck.Deck;
 import forge.deck.DeckFormat;
 import forge.deck.DeckSection;
 import forge.item.PaperCard;
 import forge.localinstance.properties.ForgeConstants;
-import forge.util.FileSection;
+import forge.util.Aggregates;
 import forge.util.MyRandom;
 import java.io.IOException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
+import org.tinylog.Logger;
 
 /** Generates opponent decks in Rogue Commander's Planebound format. */
 public final class RoguePlaneboundDeckGenerator {
-    private static final int MAX_BRACKET = 1;
-    private static final Set<String> EXCLUDED_CARDS = Set.of(
-        "Sol Ring", "Arcane Signet", "Path to Exile", "Swords to Plowshares",
-        "Blood Crypt", "Breeding Pool", "Godless Shrine", "Hallowed Fountain", "Overgrown Tomb",
-        "Sacred Foundry", "Steam Vents", "Stomping Ground", "Temple Garden", "Watery Grave",
-        "Arid Mesa", "Bloodstained Mire", "Flooded Strand", "Marsh Flats", "Misty Rainforest",
-        "Polluted Delta", "Scalding Tarn", "Verdant Catacombs", "Windswept Heath", "Wooded Foothills");
-
     private RoguePlaneboundDeckGenerator() {
     }
 
-    public static Path generateAndSave(List<PaperCard> commanders) throws IOException {
-        Deck deck = generateDeck(commanders);
-        return save(deck, selectPlane(deck));
+    public enum ActConfiguration {
+        ACT_1("Act 1", 2, Set.of(
+            "Sol Ring", "Arcane Signet", "Path to Exile", "Swords to Plowshares",
+            "Blood Crypt", "Breeding Pool", "Godless Shrine", "Hallowed Fountain", "Overgrown Tomb",
+            "Sacred Foundry", "Steam Vents", "Stomping Ground", "Temple Garden", "Watery Grave",
+            "Arid Mesa", "Bloodstained Mire", "Flooded Strand", "Marsh Flats", "Misty Rainforest",
+            "Polluted Delta", "Scalding Tarn", "Verdant Catacombs", "Windswept Heath", "Wooded Foothills")),
+        ACT_2("Act 2", 3, Set.of("Sol Ring")),
+        ACT_3("Act 3", 4, Set.of());
+
+        private final String displayName;
+        private final int maxBracket;
+        private final Set<String> excludedCards;
+
+        ActConfiguration(String displayName, int maxBracket, Set<String> excludedCards) {
+            this.displayName = displayName;
+            this.maxBracket = maxBracket;
+            this.excludedCards = excludedCards;
+        }
+
+        public String getDisplayName() {
+            return displayName;
+        }
     }
 
-    private static Deck generateDeck(List<PaperCard> commanders) {
+    public record GeneratedDeck(Deck deck, String planeName) {
+    }
+
+    public static Path generateAndSave(List<PaperCard> commanders, ActConfiguration act) throws IOException {
+        GeneratedDeck generated = generate(commanders, act);
+        if (generated == null) {
+            throw new IllegalStateException("Could not fill a Planebound deck in " + act.getDisplayName() + " for "
+                + commanders.get(0).getName() + ".");
+        }
+        return save(generated.deck(), generated.planeName());
+    }
+
+    public static GeneratedDeck generate(List<PaperCard> commanders, ActConfiguration act) {
+        return generateWithPlane(commanders, act, false, Set.of());
+    }
+
+    /** Tries different command zones from the eligible commander pool. */
+    public static GeneratedDeck generateRandom(List<PaperCard> commanderPool, ActConfiguration act, boolean randomPlane,
+            Set<String> excludedPlaneNames) {
+        int maxBracket = act.maxBracket;
+        int attempts = 0;
+        List<PaperCard> candidates = new ArrayList<>(commanderPool);
+        Collections.shuffle(candidates, MyRandom.getRandom());
+        for (PaperCard commander : candidates) {
+            List<PaperCard> solo = List.of(commander);
+            if (!isWithinBracket(solo, maxBracket)) {
+                continue;
+            }
+            List<PaperCard> partners = RogueCustomDeckGenerator.getEligiblePartnerCommanders(commander).stream()
+                .filter(partner -> isWithinBracket(List.of(commander, partner), maxBracket)).toList();
+            PaperCard partner = Aggregates.random(partners);
+            List<PaperCard> commanders = partner == null ? solo : List.of(commander, partner);
+            GeneratedDeck generated = generateWithPlane(commanders, act, randomPlane, excludedPlaneNames);
+            if (generated != null) {
+                return generated;
+            }
+            if (++attempts == 8) {
+                break;
+            }
+        }
+        Logger.warn("Could not generate a random {} Planebound deck after {} attempts", act.getDisplayName(), attempts);
+        return null;
+    }
+
+    private static boolean isWithinBracket(List<PaperCard> commanders, int maxBracket) {
+        Set<String> names = new HashSet<>();
+        for (PaperCard commander : commanders) {
+            names.addAll(CommanderBracketCalculator.getCardNames(commander));
+        }
+        return CommanderBracketCalculator.calculate(names).getBracket() <= maxBracket;
+    }
+
+    private static GeneratedDeck generateWithPlane(List<PaperCard> commanders, ActConfiguration act, boolean randomPlane,
+            Set<String> excludedPlaneNames) {
+        Deck deck = generateDeck(commanders, act);
+        return deck == null ? null : new GeneratedDeck(deck,
+            randomPlane ? RogueConfig.getRandomPlaneName(excludedPlaneNames)
+                : selectPlane(commanders, RogueConfig.getEligiblePlanes(excludedPlaneNames)));
+    }
+
+    private static Deck generateDeck(List<PaperCard> commanders, ActConfiguration act) {
+        int maxBracket = act.maxBracket;
         PaperCard commander = commanders.get(0);
         int colorMask = 0;
         Set<String> commanderNames = new HashSet<>();
@@ -61,12 +137,11 @@ public final class RoguePlaneboundDeckGenerator {
         Predicate<PaperCard> eligible = card -> DeckFormat.Commander.isLegalCard(card)
             && card.getRules().getColorIdentity().hasNoColorsExcept(colors)
             && !commanderNames.contains(card.getName())
-            && !EXCLUDED_CARDS.contains(card.getName())
+            && !act.excludedCards.contains(card.getName())
             && !CardAiHints.isRemovedFromAiDecks(card.getRules());
         List<PaperCard> candidates = RogueCustomDeckGenerator.getStartingPrints(
             RogueConfig.getRandomCardsForEdition(eligible, commander.getEdition()),
             eligible, commander.getEdition());
-        candidates.removeIf(RoguePlaneboundDeckGenerator::isOneManaRemoval);
         Collections.shuffle(candidates, MyRandom.getRandom());
         candidates.sort(Comparator.comparingInt(card -> card.getRules().getManaCost().getCMC()));
 
@@ -98,9 +173,9 @@ public final class RoguePlaneboundDeckGenerator {
             .filter(card -> card.getRules().getManaCost().getCMC() <= RogueCustomDeckGenerator.MAX_STARTING_CMC)
             .toList();
         List<PaperCard> spells = new ArrayList<>();
-        addSpells(spells, spellCandidates, deckNames, spellCount, targetCreatures);
+        addSpells(spells, spellCandidates, deckNames, spellCount, targetCreatures, maxBracket);
         if (spells.size() < spellCount) {
-            addSpells(spells, spellCandidates, deckNames, spellCount, -1);
+            addSpells(spells, spellCandidates, deckNames, spellCount, -1, maxBracket);
         }
 
         int nonbasicLimit = switch (colors.countColors()) {
@@ -121,11 +196,11 @@ public final class RoguePlaneboundDeckGenerator {
             if (lands.size() == nonbasicLimit) {
                 break;
             }
-            addWithinBracket(lands, card, deckNames);
+            addWithinBracket(lands, card, deckNames, maxBracket);
         }
         if (spells.size() != spellCount || RogueCustomDeckGenerator.skipBasicLands(lands, colors,
                 RogueConfig.getBasicLandEdition(null, commander), landCount)) {
-            throw new IllegalStateException("Could not fill a Bracket 1 Planebound deck for " + commander.getName() + ".");
+            return null;
         }
 
         Deck deck = new Deck(commander.getName());
@@ -136,7 +211,7 @@ public final class RoguePlaneboundDeckGenerator {
     }
 
     private static void addSpells(List<PaperCard> spells, List<PaperCard> candidates,
-            Set<String> deckNames, int spellCount, int targetCreatures) {
+            Set<String> deckNames, int spellCount, int targetCreatures, int maxBracket) {
         long creatures = spells.stream().filter(card -> card.getRules().getType().isCreature()).count();
         for (PaperCard card : candidates) {
             if (spells.size() == spellCount) {
@@ -147,19 +222,20 @@ public final class RoguePlaneboundDeckGenerator {
                     : spells.size() - creatures >= spellCount - targetCreatures)) {
                 continue;
             }
-            if (addWithinBracket(spells, card, deckNames) && creature) {
+            if (addWithinBracket(spells, card, deckNames, maxBracket) && creature) {
                 creatures++;
             }
         }
     }
 
-    private static boolean addWithinBracket(List<PaperCard> cards, PaperCard card, Set<String> deckNames) {
+    private static boolean addWithinBracket(List<PaperCard> cards, PaperCard card, Set<String> deckNames,
+            int maxBracket) {
         if (cards.contains(card)) {
             return false;
         }
         Set<String> nextNames = new HashSet<>(deckNames);
         nextNames.addAll(CommanderBracketCalculator.getCardNames(card));
-        if (CommanderBracketCalculator.calculate(nextNames).getBracket() > MAX_BRACKET) {
+        if (CommanderBracketCalculator.calculate(nextNames).getBracket() > maxBracket) {
             return false;
         }
         deckNames.addAll(nextNames);
@@ -167,7 +243,7 @@ public final class RoguePlaneboundDeckGenerator {
         return true;
     }
 
-    private static Stream<PaperCard> matchingCards(DeckHints hint, List<PaperCard> cards, boolean includeColor) {
+    private static Stream<PaperCard> matchingCards(DeckHints hint, Iterable<PaperCard> cards, boolean includeColor) {
         if (hint == null || !hint.isValid()) {
             return Stream.empty();
         }
@@ -176,92 +252,108 @@ public final class RoguePlaneboundDeckGenerator {
             .flatMap(entry -> StreamSupport.stream(entry.getValue().spliterator(), false));
     }
 
-    private record PlaneMatch(PaperCard plane, boolean commanderMatch, long matchedSpells) {
+    private static Stream<PaperCard> matchingThemeCards(CardAiHints hints, Iterable<PaperCard> cards) {
+        return Stream.concat(matchingCards(hints.getDeckNeeds(), cards, false),
+            matchingCards(hints.getDeckHints(), cards, false));
     }
 
-    private static String selectPlane(Deck deck) {
-        List<PaperCard> planes = RogueConfig.getAllPlanes().toFlatList();
-        List<PaperCard> spells = deck.getMain().toFlatList().stream()
-            .filter(card -> !card.getRules().getType().isLand()).toList();
-        Set<String> directMatches = new HashSet<>();
-        for (PaperCard commander : deck.getCommanders()) {
-            CardAiHints hints = commander.getRules().getAiHints();
-            Stream.concat(matchingCards(hints.getDeckNeeds(), planes, false),
-                matchingCards(hints.getDeckHints(), planes, false))
-                .map(PaperCard::getName).forEach(directMatches::add);
+    private static String selectPlane(List<PaperCard> commanders, List<PaperCard> planes) {
+        if (planes.isEmpty()) {
+            return null;
         }
-        return planes.stream().map(plane -> {
+        PaperCard matchedPlane = matchPlaneByDeckTags(commanders, planes);
+        if (matchedPlane == null) {
+            matchedPlane = matchPlaneByRulesText(commanders, planes);
+        }
+        if (matchedPlane != null) {
+            return matchedPlane.getName();
+        }
+
+        List<PaperCard> untaggedPlanes = planes.stream().filter(plane -> {
             CardAiHints hints = plane.getRules().getAiHints();
-            long matches = Stream.concat(matchingCards(hints.getDeckNeeds(), spells, true),
-                matchingCards(hints.getDeckHints(), spells, true)).map(PaperCard::getName).distinct().count();
-            return new PlaneMatch(plane, directMatches.contains(plane.getName()), matches);
-        }).filter(match -> match.commanderMatch() || match.matchedSpells() >= 3)
-            .min(Comparator.comparing(PlaneMatch::commanderMatch).reversed()
-                .thenComparing(Comparator.comparingLong(PlaneMatch::matchedSpells).reversed())
-                .thenComparing(match -> match.plane().getName(), String.CASE_INSENSITIVE_ORDER))
-            .map(match -> match.plane().getName()).orElse(null);
+            return Stream.of(hints.getDeckNeeds(), hints.getDeckHints())
+                .noneMatch(hint -> hint != null && hint.isValid());
+        }).toList();
+        return Aggregates.random(untaggedPlanes.isEmpty() ? planes : untaggedPlanes).getName();
     }
 
-    private static boolean isOneManaRemoval(PaperCard card) {
-        return card.getRules().getAllFaces().stream()
-            .filter(face -> face.getManaCost().getCMC() == 1)
-            .anyMatch(face -> {
-                Map<String, String> variables = new HashMap<>();
-                face.getVariables().forEach(entry -> variables.put(entry.getKey(), entry.getValue()));
-                for (String ability : face.getAbilities()) {
-                    if (removesPermanent(parseEffect(ability), variables, new HashSet<>())) {
-                        return true;
-                    }
+    private static PaperCard matchPlaneByDeckTags(List<PaperCard> commanders, List<PaperCard> planes) {
+        List<PaperCard> sortedPlanes = planes.stream()
+            .sorted(Comparator.comparing(PaperCard::getName, String.CASE_INSENSITIVE_ORDER)).toList();
+        PaperCard oneWayMatch = null;
+        for (PaperCard plane : sortedPlanes) {
+            List<PaperCard> singlePlane = List.of(plane);
+            CardAiHints planeHints = plane.getRules().getAiHints();
+            for (PaperCard commander : commanders) {
+                boolean commanderMatch = matchingThemeCards(commander.getRules().getAiHints(), singlePlane)
+                    .findAny().isPresent();
+                boolean planeMatch = matchesCommander(planeHints, List.of(commander), commanderMatch);
+                if (commanderMatch && planeMatch) {
+                    return plane;
                 }
-                for (String trigger : face.getTriggers()) {
-                    FileSection params = parseEffect(trigger);
-                    if ("ChangesZone".equals(params.get("Mode")) && "Battlefield".equals(params.get("Destination"))
-                            && "Card.Self".equals(params.get("ValidCard"))
-                            && removesPermanent(params, variables, new HashSet<>())) {
-                        return true;
-                    }
-                }
-                return false;
-            });
-    }
-
-    private static FileSection parseEffect(String script) {
-        return FileSection.parse(List.of(script.split("[|]")), FileSection.DOLLAR_SIGN_KV_SEPARATOR);
-    }
-
-    private static boolean removesPermanent(FileSection params, Map<String, String> variables,
-            Set<String> visited) {
-        String api = params.get("SP", params.get("AB", params.get("DB", "")));
-        String targets = params.get("ValidTgts", params.get("ValidCards", ""));
-        boolean canAffectOpponent = targets.isEmpty() ? !"Self".equals(params.get("Defined"))
-            : Stream.of(targets.split(",")).anyMatch(target -> !target.contains(".YouCtrl") && !target.contains(".Self"));
-        boolean removal = switch (api) {
-            case "Destroy", "DestroyAll", "Fight", "GainControl" -> canAffectOpponent;
-            case "ChangeZone", "ChangeZoneAll" -> canAffectOpponent
-                && "Battlefield".equals(params.get("Origin"))
-                && Set.of("Exile", "Graveyard", "Hand", "Library").contains(params.get("Destination", ""));
-            case "Sacrifice", "SacrificeAll" -> canAffectOpponent && !"You".equals(params.get("Defined"));
-            case "DealDamage", "DamageAll" -> canAffectOpponent && (targets.contains("Any")
-                || targets.contains("Creature") || targets.contains("Planeswalker") || targets.contains("Permanent")
-                || targets.contains("Battle"));
-            case "Pump", "PumpAll" -> canAffectOpponent && params.get("NumDef", "").startsWith("-");
-            case "PutCounter" -> canAffectOpponent && "M1M1".equals(params.get("CounterType"));
-            default -> false;
-        };
-        if (removal) {
-            return true;
-        }
-        for (String key : List.of("SubAbility", "Execute", "Choices")) {
-            for (String name : params.get(key, "").split(",")) {
-                String variable = name.trim();
-                String effect = variables.get(variable);
-                if (effect != null && visited.add(variable)
-                        && removesPermanent(parseEffect(effect), variables, visited)) {
-                    return true;
+                if (oneWayMatch == null && (commanderMatch || planeMatch)) {
+                    oneWayMatch = plane;
                 }
             }
         }
-        return false;
+        return oneWayMatch;
+    }
+
+    private static boolean matchesCommander(CardAiHints planeHints, List<PaperCard> commander, boolean commanderMatch) {
+        if (matchingCards(planeHints.getDeckNeeds(), commander, false).findAny().isPresent()) {
+            return true;
+        }
+        DeckHints hints = planeHints.getDeckHints();
+        if (hints == null || !hints.isValid()) {
+            return false;
+        }
+        // A broad type hint such as Legendary can reinforce the commander's tags.
+        return hints.filterByType(commander).entrySet().stream()
+            .filter(entry -> entry.getKey() != DeckHints.Type.COLOR)
+            .filter(entry -> commanderMatch || entry.getKey() != DeckHints.Type.TYPE)
+            .anyMatch(entry -> entry.getValue().iterator().hasNext());
+    }
+
+    private static PaperCard matchPlaneByRulesText(List<PaperCard> commanders, List<PaperCard> availablePlanes) {
+        // Count words across the full eligible pool, including Planes already assigned on the path.
+        Map<String, List<String>> wordsByPlane = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        for (PaperCard plane : RogueConfig.getEligiblePlanes(Set.of())) {
+            wordsByPlane.computeIfAbsent(plane.getName(), name -> getRulesWords(plane));
+        }
+        Multiset<String> wordOccurrences = HashMultiset.create();
+        wordsByPlane.values().forEach(words -> wordOccurrences.addAll(new HashSet<>(words)));
+        int maxWordOccurrences = wordsByPlane.size() / 4;
+
+        Set<List<String>> commanderPhrases = new HashSet<>();
+        for (PaperCard commander : commanders) {
+            List<String> words = getRulesWords(commander);
+            for (int i = 1; i < words.size(); i++) {
+                List<String> phrase = words.subList(i - 1, i + 1);
+                if (phrase.stream().allMatch(word -> word.length() >= 3
+                        && wordOccurrences.count(word) <= maxWordOccurrences)) {
+                    commanderPhrases.add(phrase);
+                }
+            }
+        }
+        List<PaperCard> matches = availablePlanes.stream().filter(plane -> {
+            List<String> words = wordsByPlane.getOrDefault(plane.getName(), List.of());
+            return commanderPhrases.stream().anyMatch(phrase -> Collections.indexOfSubList(words, phrase) >= 0);
+        }).toList();
+        return Aggregates.random(matches);
+    }
+
+    private static List<String> getRulesWords(PaperCard card) {
+        String oracleText = card.getRules().getOracleText();
+        if (oracleText == null || oracleText.isBlank()) {
+            return List.of();
+        }
+        // A short separator keeps word pairs within clauses and away from removed names and reminder text.
+        String text = oracleText.toLowerCase(Locale.ROOT).replace(card.getName().toLowerCase(Locale.ROOT), " | ")
+            .replace("\\n", "\n").replaceAll("\\([^)]*\\)|[.,;:!?\\r\\n]+", " | ");
+        return Arrays.stream(text.split("[^\\p{L}\\p{N}+/|-]+"))
+            .map(word -> word.length() > 3 && word.endsWith("s") && !word.endsWith("ss")
+                ? word.substring(0, word.length() - 1) : word)
+            .toList();
     }
 
     private static Path save(Deck deck, String planeName) throws IOException {
@@ -271,7 +363,7 @@ public final class RoguePlaneboundDeckGenerator {
         String fileName = slug.isEmpty() ? "planebound" : slug;
         String separator = System.lineSeparator();
         List<String> lines = new ArrayList<>(List.of("[metadata]", "name=" + deck.getName(),
-            "avatarIndex=1", "type=0", "minRow=0"));
+            "avatarIndex=" + RoguePlanebound.randomAvatarIndex(), "type=0", "minRow=0"));
         if (planeName != null) {
             lines.add("planeName=" + planeName);
         }
