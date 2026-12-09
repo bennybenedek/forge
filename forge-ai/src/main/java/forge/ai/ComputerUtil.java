@@ -42,6 +42,7 @@ import forge.game.combat.Combat;
 import forge.game.combat.CombatUtil;
 import forge.game.cost.*;
 import forge.game.keyword.Keyword;
+import forge.game.keyword.KeywordWithTypeInterface;
 import forge.game.phase.PhaseHandler;
 import forge.game.phase.PhaseType;
 import forge.game.player.GameLossReason;
@@ -132,6 +133,9 @@ public class ComputerUtil {
     public static boolean handlePlayingSpellAbility(final Player ai, SpellAbility sa, Consumer<SpellAbility> chooseTargets) {
         final Card source = sa.getHostCard();
         final Game game = source.getGame();
+        if (!ComputerUtilCost.canPaySourceStateCost(sa, ai)) {
+            return false; // whoever chose it, a tapped or summoning-sick source cannot pay its own {T}: no free activation
+        }
         RunawayLoop.note(ai, sa);
         if (!sa.isCopied() && !sa.isTrigger() && ai.getController() instanceof PlayerControllerAi pc) {
             if (pc.getAi().hasFailedToCast(sa)) {
@@ -190,12 +194,15 @@ public class ComputerUtil {
         }
         // Spell Permanents inherit their cost from Mana Cost
         final Cost cost = sa.getPayCosts();
+        // Read the adjusted cost before payment: a reducer may be part of a cost that changes while it is paid.
+        final boolean freeEquip = RunawayLoop.isFreeEquip(ai, sa);
 
         final boolean refreeze = game.getStack().isFrozen();
         game.getStack().freezeStack(sa);
 
         final CostPayment pay = new CostPayment(cost, sa);
         if (pay.payComputerCosts(new AiCostDecision(ai, sa, false))) {
+            RunawayLoop.noteEquip(ai, sa, freeEquip);
             game.getStack().addAndUnfreeze(sa);
             if (sa.getSplicedCards() != null && !sa.getSplicedCards().isEmpty()) {
                 game.getAction().reveal(sa.getSplicedCards(), ai, true, "Computer reveals spliced cards from ");
@@ -1030,7 +1037,7 @@ public class ComputerUtil {
         boolean removedSelf = false;
 
         if (isOptional && source.isKeyword(Keyword.DEVOUR)) {
-            return chooseDevourSacrifices(source, remaining, ai, amount, considerSacThreshold);
+            return chooseDevourSacrifices(host, source, remaining, ai, amount, considerSacThreshold, 0);
         }
         if (isOptional && source.isKeyword(Keyword.EXPLOIT)) {
             for (Trigger t : host.getTriggers()) {
@@ -1074,19 +1081,19 @@ public class ComputerUtil {
         return sacrificed;
     }
 
-    private static CardCollection chooseDevourSacrifices(final SpellAbility source, final CardCollection remaining,
-            final Player ai, final int amount, final int considerSacThreshold) {
-        final Card host = source.getHostCard();
-        return chooseDevourSacrifices(host, source, remaining, ai, amount, considerSacThreshold,
-                getDevourAmount(source, host));
-    }
-
     private static CardCollection chooseDevourSacrifices(final Card host, final SpellAbility source,
             final CardCollection remaining, final Player ai, final int amount, final int considerSacThreshold,
-            final int devourAmount) {
-        if (devourAmount > 0 && host.isCreature() && ElfLoop.devourAll(ai, host)) {
+            final int grantedDevourAmount) {
+        String valid = "Creature.Other";
+        if (source != null) {
+            valid = source.getKeyword() instanceof KeywordWithTypeInterface typed
+                    ? typed.getValidType() + ".Other" : source.getParamOrDefault("SacValid", valid);
+        }
+        final CardCollection legal = CardLists.getValidCards(remaining, valid, ai, host, source);
+        legal.removeIf(c -> !c.canBeSacrificedBy(source, true));
+        if (host.isCreature() && ElfLoop.devourAll(ai, host)) {
             final CardCollection sacrificed = new CardCollection();
-            for (final Card card : remaining) {
+            for (final Card card : legal) {
                 if (sacrificed.size() >= amount) {
                     break;
                 }
@@ -1096,59 +1103,121 @@ public class ComputerUtil {
             }
             return sacrificed;
         }
-        final CardCollection candidates = filterOptionalSacrificeCandidates(source, remaining, ai, considerSacThreshold);
+        final CardCollection creatureFodder = filterOptionalSacrificeCandidates(source, legal, ai, considerSacThreshold);
+        final CardCollection candidates = CardLists.filter(legal, c -> c.isLand() || creatureFodder.contains(c)
+                || (!c.isCreature() && (c.isToken() || getCardPreference(ai, host, "SacCost", new CardCollection(c), source) != null)));
         final CardCollection sacrificed = new CardCollection();
 
         if (!host.isCreature() || candidates.isEmpty()) {
             return sacrificed;
         }
 
-        if (devourAmount <= 0) {
-            return sacrificed;
+        final CardCollection nonlands = CardLists.getNotType(ai.getCardsIn(ZoneType.Hand), "Land");
+        nonlands.addAll(CardLists.getNotType(ai.getCardsIn(ZoneType.Library), "Land"));
+        final int landReserve = Math.max(6, Aggregates.max(nonlands, Card::getCMC));
+        final int landsInHand = Math.min(2, CardLists.getType(ai.getCardsIn(ZoneType.Hand), "Land").size());
+        int landBudget = Math.max(0, ai.getLandsInPlay().size() + landsInHand - landReserve);
+        if (landBudget == 0 && host.getNetToughness() <= 0) {
+            landBudget = 1; // A single land can keep an otherwise dead Devour creature alive.
         }
 
-        int currentScore = ComputerUtilCard.evaluateCreature(host, true, false);
+        final int searchLandBudget = landBudget;
+        final CardCollection rankedCandidates = new CardCollection(candidates);
+        final Map<Card, Integer> sacrificeValues = new HashMap<>();
+        for (final Card card : candidates) {
+            sacrificeValues.put(card, ManaSacrifice.sacrificeValue(ai, card));
+        }
+
+        final int initialScore = evaluateDevourCreature(host, source, sacrificed, grantedDevourAmount);
+        final CardCollection prefix = new CardCollection();
+        double sacrificeValue = 0;
+        double bestGain = 0;
         final int max = Math.min(candidates.size(), amount);
 
-        for (int i = 0; i < max && !candidates.isEmpty(); ) {
-            final Card next = chooseCardToSacrifice(source, candidates, ai, false);
-            if (next == null || !next.isCreature()) {
+        while (prefix.size() < max && !candidates.isEmpty()) {
+            if (landBudget == 0) {
+                candidates.removeIf(Card::isLand);
+            }
+            if (candidates.isEmpty()) {
                 break;
             }
+            final Card next = chooseCardToSacrifice(source, candidates, ai, false);
+            if (next == null) {
+                break;
+            }
+            candidates.remove(next);
+            prefix.add(next);
+            if (next.isLand()) {
+                landBudget--;
+            }
+            sacrificeValue += sacrificeValues.get(next);
+            final double gain = evaluateDevourCreature(host, source, prefix, grantedDevourAmount) - initialScore
+                    - sacrificeValue * DEVOUR_SACRIFICE_VALUE_FACTOR;
+            if (gain > bestGain) {
+                sacrificed.clear();
+                sacrificed.addAll(prefix);
+                bestGain = gain;
+            }
+        }
 
-            final int nextScore = evaluateDevourCreature(host, devourAmount * (i + 1));
-            final int sacrificedScore = ComputerUtilCard.evaluateCreature(next, true, false);
-            final int devourGain = nextScore - currentScore;
-            final double requiredGain = sacrificedScore * DEVOUR_SACRIFICE_VALUE_FACTOR;
-            if (devourGain < requiredGain) {
-                candidates.remove(next);
+        final int searchCandidateLimit = 6; // At most 63 additional bundle evaluations.
+        rankedCandidates.sort(Comparator.comparingInt(sacrificeValues::get));
+        final CardCollection searchCandidates = new CardCollection(searchCandidateLimit);
+        int searchLands = 0;
+        for (final Card card : rankedCandidates) {
+            if (card.isLand() && searchLands >= searchLandBudget) {
                 continue;
             }
+            searchCandidates.add(card);
+            if (card.isLand()) {
+                searchLands++;
+            }
+            if (searchCandidates.size() == searchCandidateLimit) {
+                break;
+            }
+        }
 
-            candidates.remove(next);
-            sacrificed.add(next);
-            currentScore = nextScore;
-            i++;
+        for (int mask = 1; mask < (1 << searchCandidates.size()); mask++) {
+            if (Integer.bitCount(mask) > max) {
+                continue;
+            }
+            final CardCollection combination = new CardCollection();
+            double combinationValue = 0;
+            for (int i = 0; i < searchCandidates.size(); i++) {
+                if ((mask & (1 << i)) != 0) {
+                    final Card card = searchCandidates.get(i);
+                    combination.add(card);
+                    combinationValue += sacrificeValues.get(card);
+                }
+            }
+            final double gain = evaluateDevourCreature(host, source, combination, grantedDevourAmount) - initialScore
+                    - combinationValue * DEVOUR_SACRIFICE_VALUE_FACTOR;
+            if (gain > bestGain) {
+                sacrificed.clear();
+                sacrificed.addAll(combination);
+                bestGain = gain;
+            }
         }
 
         return sacrificed;
     }
 
-    private static int evaluateDevourCreature(final Card host, final int addedCounters) {
+    private static int evaluateDevourCreature(final Card host, final SpellAbility source,
+            final CardCollection sacrifices, final int grantedDevourAmount) {
         final Card copy = CardCopyService.getLKICopy(host);
+        final int addedCounters = source == null
+                ? grantedDevourAmount * sacrifices.size() : calculateDevourCounters(copy, source, sacrifices);
         copy.setCounters(CounterEnumType.P1P1, copy.getCounters(CounterEnumType.P1P1) + addedCounters);
         copy.setZone(host.getZone());
-        return ComputerUtilCard.evaluateCreature(copy, true, false);
+        return copy.getNetToughness() <= 0 ? 0 : ComputerUtilCard.evaluateCreature(copy, true, false);
     }
 
-    private static int getDevourAmount(final SpellAbility source, final Card host) {
-        if (source != null && source.getKeyword() != null && source.getKeyword().getKeyword() == Keyword.DEVOUR) {
-            final int amount = source.getKeyword().getAmount();
-            if (amount > 0) {
-                return amount;
-            }
-        }
-        return host.getKeywordMagnitude(Keyword.DEVOUR);
+    private static int calculateDevourCounters(final Card copy, final SpellAbility source,
+            final CardCollection sacrifices) {
+        copy.clearRemembered();
+        copy.addRemembered(sacrifices);
+        final SpellAbility counter = source.findSubAbilityByType(ApiType.PutCounter).copy(copy, true);
+        return AbilityUtils.calculateAmount(copy, counter.getParam("CounterNum"), counter);
     }
 
     private static int getEnteringDevourAmount(final Card host, final Player ai) {
@@ -1224,11 +1293,10 @@ public class ComputerUtil {
 
             if (sa.isKeyword(Keyword.DEVOUR)) {
                 foundDevour = true;
-                final CardCollection availableCreatures = new CardCollection(ai.getCreaturesInPlay());
-                final CardCollection sacrifices = chooseDevourSacrifices(host, sa, availableCreatures, ai,
-                        availableCreatures.size(), -1, getDevourAmount(sa, host));
-                final int devourCounters = getDevourAmount(sa, host) * sacrifices.size();
-                totalCounters += devourCounters;
+                final CardCollection available = new CardCollection(ai.getCardsIn(ZoneType.Battlefield));
+                final CardCollection sacrifices = chooseDevourSacrifices(host, sa, available, ai,
+                        available.size(), -1, 0);
+                totalCounters += calculateDevourCounters(CardCopyService.getLKICopy(host), sa, sacrifices);
                 continue;
             }
 
@@ -1253,8 +1321,7 @@ public class ComputerUtil {
                 final CardCollection availableCreatures = new CardCollection(ai.getCreaturesInPlay());
                 final CardCollection sacrifices = chooseDevourSacrifices(host, null, availableCreatures, ai,
                         availableCreatures.size(), -1, enteringDevourAmount);
-                final int devourCounters = enteringDevourAmount * sacrifices.size();
-                totalCounters += devourCounters;
+                totalCounters += enteringDevourAmount * sacrifices.size();
             }
         }
         return totalCounters;
