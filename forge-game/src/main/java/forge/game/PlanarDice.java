@@ -79,7 +79,9 @@ public enum PlanarDice {
                 roller + " rolled the planar die with result " + res + "."));
 
         String message = Localizer.getInstance().getMessage("lblPlanarDiceResult", res.toString());
-        game.getAction().notifyOfValue(null, roller, message, null);
+        for (Player p : game.getPlayers()) {
+            p.getController().notifyOfPlanarDiceResult(roller, message);
+        }
 
         Map<AbilityKey, Object> runParams = AbilityKey.mapFromPlayer(roller);
         runParams.put(AbilityKey.Result, res);

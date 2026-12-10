@@ -2037,23 +2037,27 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
     }
 
     @Override
+    public void notifyOfPlanarDiceResult(final Player roller, final String value) {
+        getGame().getUndoManager().barrier("Information revealed");
+        yieldController.maybeInterruptOnReveal();
+        final IGuiGame gui = getGui();
+        // Players are notified in player order. Hotseat players share one dialog.
+        for (final Player p : getGame().getPlayers()) {
+            if (p.getController() instanceof PlayerControllerHuman human && human.getGui() == gui) {
+                if (human != this) {
+                    return;
+                }
+                break;
+            }
+        }
+        gui.showPlanarDiceResult(null, value, "");
+    }
+
+    @Override
     public void notifyOfValue(final SpellAbility sa, final GameObject realtedTarget, final String value) {
         getGame().getUndoManager().barrier("Information revealed");
         yieldController.maybeInterruptOnReveal();
         final IGuiGame gui = getGui();
-        final boolean planarRoll = sa != null && sa.getApi() == ApiType.RollPlanarDice;
-        if (planarRoll) {
-            // GameAction notifies in player order. Hotseat players share one dialog.
-            for (final Player p : getGame().getPlayers()) {
-                if (p.getController() instanceof PlayerControllerHuman human && human.getGui() == gui) {
-                    if (human != this) {
-                        return;
-                    }
-                    break;
-                }
-            }
-        }
-
         final String message = MessageUtil.formatNotificationMessage(sa, player, realtedTarget, value);
         if (sa != null && sa.isManaAbility()) {
             getGame().fireEvent(new GameEventAddLog(GameLogEntryType.LAND, message));
@@ -2064,18 +2068,10 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
                 cardView = CardView.getCardForUi(iPaperCard);
             else
                 cardView = sa.getHostCard().getView();
-            if (planarRoll) {
-                gui.showPlanarDiceResult(cardView, message, "");
-            } else {
-                gui.confirm(cardView, message, true, ImmutableList.of(localizer.getMessage("lblOK")));
-            }
+            gui.confirm(cardView, message, true, ImmutableList.of(localizer.getMessage("lblOK")));
         } else {
             final String title = sa == null || sa.getHostCard() == null ? "" : CardView.get(sa.getHostCard()).toString();
-            if (planarRoll) {
-                gui.showPlanarDiceResult(null, message, title);
-            } else {
-                gui.message(message, title);
-            }
+            gui.message(message, title);
         }
     }
 

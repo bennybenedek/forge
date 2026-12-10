@@ -240,13 +240,18 @@ public class DiceOverlay implements Disposable {
 
                     @Override
                     public boolean tap(final float x, final float y, final int count) {
-                        if (current == p && !d.isSettled()) {
-                            d.settle();
+                        if (current == p) {
+                            if (!d.isSettled()) {
+                                d.settle();
+                            } else {
+                                d.skip();
+                            }
                         }
                         return true;
                     }
                 };
                 inputOverlay.show();
+                SoundSystem.instance.play(SoundEffectType.RollDie, SoundEffectType.RollDie.isSynced());
                 return;
             }
             skin = Dice3D.Skin.numbered(p.sides, cell);
@@ -387,9 +392,9 @@ public class DiceOverlay implements Disposable {
             d.holdResult(OUTCOME_TIME);
             outcomeTime = 0f;
             SoundEffectType sound = switch (current.planar) {
-                case Chaos -> SoundEffectType.ManaBurn;
-                case Planeswalk -> SoundEffectType.Planeswalker;
-                case Blank -> SoundEffectType.Discard;
+                case Chaos -> SoundEffectType.PlanarDieChaos;
+                case Planeswalk -> SoundEffectType.PlanarDiePlaneswalk;
+                case Blank -> SoundEffectType.PlanarDieBlank;
             };
             SoundSystem.instance.play(sound, sound.isSynced());
         }
