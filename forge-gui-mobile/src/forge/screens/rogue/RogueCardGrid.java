@@ -113,7 +113,14 @@ public class RogueCardGrid extends RogueScrollPane {
         }
 
         @Override
+        public boolean press(float x, float y) {
+            setPressedCard(this);
+            return true;
+        }
+
+        @Override
         public boolean tap(float x, float y, int count) {
+            setPressedCard(null);
             if (!deal.arrived(index)) {
                 return true;
             }
@@ -133,6 +140,7 @@ public class RogueCardGrid extends RogueScrollPane {
 
         @Override
         public boolean longPress(float x, float y) {
+            setPressedCard(null);
             CardZoom.show(cards, index, null);
             return true;
         }
