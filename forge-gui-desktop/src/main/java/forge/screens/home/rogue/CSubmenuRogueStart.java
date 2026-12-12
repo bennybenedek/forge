@@ -6,10 +6,12 @@ import forge.ImageKeys;
 import forge.gamemodes.rogue.*;
 import forge.gamemodes.rogue.RoguePlaneboundDeckGenerator.ActConfiguration;
 import forge.gamemodes.rogue.effect.*;
+import forge.gamemodes.rogue.flow.RogueFlow;
 import forge.gamemodes.rogue.flow.RogueStart;
 import forge.gamemodes.rogue.npc.NPC;
 import forge.gui.FThreads;
 import forge.gui.GuiBase;
+import forge.gui.SOverlayUtils;
 import forge.gui.framework.EDocID;
 import forge.gui.framework.ICDoc;
 import forge.gui.util.SGuiChoose;
@@ -39,6 +41,7 @@ public enum CSubmenuRogueStart implements ICDoc {
   private int selectedDescensionLevel = 0;
   private boolean updatingDescensionUi;
   private boolean updatingCustomModUi;
+  private boolean startingRun;
 
   @Override
   public void register() {
@@ -350,7 +353,7 @@ public enum CSubmenuRogueStart implements ICDoc {
     for (CommanderCardPanel panel : view.getCommanderPanels()) {
       panel.setDimmed(ignoresSelectedCommander);
     }
-    view.getBtnBeginRun().setEnabled(selectedStart().canBegin(RogueMetaProgress.getInstance()));
+    view.getBtnBeginRun().setEnabled(!startingRun && selectedStart().canBegin(RogueMetaProgress.getInstance()));
   }
 
   private void updateCommanderDetails(CommanderCardPanel panel) {
@@ -472,7 +475,31 @@ public enum CSubmenuRogueStart implements ICDoc {
   }
 
   private void beginNewRun() {
-    CSubmenuRogueMap.SINGLETON_INSTANCE.getFlow().begin(selectedStart());
+    if (startingRun) {
+      return;
+    }
+    RogueStart start = selectedStart();
+    RogueFlow flow = CSubmenuRogueMap.SINGLETON_INSTANCE.getFlow();
+    startingRun = true;
+    updateStartButtonState();
+    SOverlayUtils.startGameOverlay(Localizer.getInstance().getMessage("lblLoadingNewGame"));
+    SOverlayUtils.showOverlay();
+    FThreads.invokeInBackgroundThread(() -> {
+      try {
+        flow.begin(start);
+      } catch (RuntimeException e) {
+        Logger.error(e, "Could not start Rogue Commander run");
+        FThreads.invokeInEdtLater(() -> FOptionPane.showErrorDialog(
+            Localizer.getInstance().getMessage("lblRogueStepFailedNoRun"),
+            Localizer.getInstance().getMessage("lblRogueCommander")));
+      } finally {
+        FThreads.invokeInEdtLater(() -> {
+          SOverlayUtils.hideOverlay();
+          startingRun = false;
+          updateStartButtonState();
+        });
+      }
+    });
   }
 
   private RogueStart selectedStart() {
