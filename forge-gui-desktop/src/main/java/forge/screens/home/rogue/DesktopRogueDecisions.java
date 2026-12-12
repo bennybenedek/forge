@@ -40,6 +40,8 @@ import java.awt.Toolkit;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 import javax.swing.ImageIcon;
 import javax.swing.JLabel;
 import javax.swing.ScrollPaneConstants;
@@ -50,13 +52,22 @@ import net.miginfocom.swing.MigLayout;
 /** Asks and announces with Swing dialogs. */
 class DesktopRogueDecisions implements RogueDecisions {
 
+    private static <T> T callOnEdt(Supplier<T> dialog) {
+        AtomicReference<T> result = new AtomicReference<>();
+        FThreads.invokeInEdtAndWait(() -> result.set(dialog.get()));
+        return result.get();
+    }
+
     @Override
     public List<PaperCard> chooseCommanders() {
-        return new CommanderSelectionDialog().show();
+        return callOnEdt(() -> new CommanderSelectionDialog().show());
     }
 
     @Override
     public int choosePortrait(PaperCard commander, int current) {
+        if (!SwingUtilities.isEventDispatchThread()) {
+            return callOnEdt(() -> choosePortrait(commander, current));
+        }
         int[] chosen = {current};
         AvatarSelector avatarSelector = new AvatarSelector(commander.getName(),
             RogueUIHelper.getAvailableAvatarIndex(current), List.of());
@@ -78,8 +89,8 @@ class DesktopRogueDecisions implements RogueDecisions {
 
     @Override
     public List<PaperCard> chooseCards(CardChoice choice) {
-        return new CardSelectionDialog(choice.title(), choice.subtitle(), choice.shown(), choice.run(),
-            choice.min(), choice.max(), choice.preview()).show();
+        return callOnEdt(() -> new CardSelectionDialog(choice.title(), choice.subtitle(), choice.shown(), choice.run(),
+            choice.min(), choice.max(), choice.preview()).show());
     }
 
     @Override
@@ -96,7 +107,7 @@ class DesktopRogueDecisions implements RogueDecisions {
 
     @Override
     public Pick<NPCEffect> chooseBoon(NPCContext context, ChoiceRerollContext rerolls) {
-        return new NPCDialog(context, rerolls).show();
+        return callOnEdt(() -> new NPCDialog(context, rerolls).show());
     }
 
     @Override
@@ -131,11 +142,15 @@ class DesktopRogueDecisions implements RogueDecisions {
     @Override
     public List<PaperCard> show(String title, List<PaperCard> cards, int maxSelections, String rerollLabel,
                                 int rerollCost, boolean rerollEnabled, int gold) {
-        return new CardRewardDialog(title, cards, maxSelections, rerollLabel, rerollCost, rerollEnabled, gold).show();
+        return callOnEdt(() -> new CardRewardDialog(title, cards, maxSelections, rerollLabel,
+            rerollCost, rerollEnabled, gold).show());
     }
 
     @Override
     public <T> List<T> devPick(String title, List<T> all, List<T> current, int count) {
+        if (!SwingUtilities.isEventDispatchThread()) {
+            return callOnEdt(() -> devPick(title, all, current, count));
+        }
         if (count == 1) {
             T selected = RogueUIHelper.chooseDevOverride(title, all, current.get(0));
             return selected == null ? current : Collections.singletonList(selected);
@@ -180,6 +195,10 @@ class DesktopRogueDecisions implements RogueDecisions {
 
     @Override
     public void showResult(ResultKind kind, String title, String text, List<Section> sections) {
+        if (!SwingUtilities.isEventDispatchThread()) {
+            FThreads.invokeInEdtAndWait(() -> showResult(kind, title, text, sections));
+            return;
+        }
         switch (kind) {
             case EVENT -> showDefaultNodeResultDialog(title, text, sections, true);
             case BOON -> showDefaultNodeResultDialog(title, text, sections, false);
@@ -250,7 +269,7 @@ class DesktopRogueDecisions implements RogueDecisions {
 
     @Override
     public void showTutorial(RogueTutorial tutorial) {
-        RogueTutorialHelper.showIfNotSeen(tutorial);
+        FThreads.invokeInEdtAndWait(() -> RogueTutorialHelper.showIfNotSeen(tutorial));
     }
 
     @Override
@@ -307,8 +326,10 @@ class DesktopRogueDecisions implements RogueDecisions {
 
     @Override
     public void runStarted(RogueRun run) {
-        SoundSystem.instance.play(SoundEffectType.RogueRunStart, SoundEffectType.RogueRunStart.isSynced());
-        CHomeUI.SINGLETON_INSTANCE.itemClick(EDocID.HOME_ROGUEMAP);
+        FThreads.invokeInEdtAndWait(() -> {
+            SoundSystem.instance.play(SoundEffectType.RogueRunStart, SoundEffectType.RogueRunStart.isSynced());
+            CHomeUI.SINGLETON_INSTANCE.itemClick(EDocID.HOME_ROGUEMAP);
+        });
     }
 
     @Override

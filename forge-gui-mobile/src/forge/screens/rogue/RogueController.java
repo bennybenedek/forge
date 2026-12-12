@@ -9,6 +9,7 @@ import forge.gamemodes.rogue.RogueTutorialTriggers;
 import forge.gamemodes.rogue.flow.RogueFlow;
 import forge.gamemodes.rogue.flow.RogueStart;
 import forge.gui.FThreads;
+import forge.screens.LoadingOverlay;
 import forge.util.Localizer;
 import java.util.ArrayList;
 import java.util.List;
@@ -35,6 +36,7 @@ public final class RogueController {
     private final AtomicInteger jobs = new AtomicInteger();
     private final AtomicInteger waiting = new AtomicInteger();
     private volatile RogueQuestion<?> open;
+    private LoadingOverlay loading;
 
     private RogueController() {
     }
@@ -59,14 +61,48 @@ public final class RogueController {
         return jobs.get() > 0 && waiting.get() == 0;
     }
 
+    private void updateLoading() {
+        if (loading != null) {
+            if (working()) {
+                loading.show();
+            } else {
+                loading.hide();
+            }
+        }
+    }
+
+    /** On the GUI thread: starts a run with Forge's loading overlay while the flow is working. */
+    public void begin(RogueStart start) {
+        LoadingOverlay loader = new LoadingOverlay(Localizer.getInstance().getMessage("lblLoadingNewGame"), true);
+        if (submitIfIdle(() -> {
+            try {
+                flow.begin(start);
+            } finally {
+                FThreads.invokeInEdtLater(() -> {
+                    loader.hide();
+                    if (loading == loader) {
+                        loading = null;
+                    }
+                });
+            }
+        })) {
+            loading = loader;
+            updateLoading();
+        } else {
+            reshowOpenQuestion();
+        }
+    }
+
     /** On the flow thread: waits for the player's answer, during which the buttons work. */
     <T> T await(CompletableFuture<T> answer) {
         waiting.incrementAndGet();
+        FThreads.invokeInEdtLater(this::updateLoading);
         Gdx.graphics.requestRendering();
         try {
             return answer.join();
         } finally {
             waiting.decrementAndGet();
+            FThreads.invokeInEdtLater(this::updateLoading);
         }
     }
 
