@@ -196,14 +196,7 @@ public class RogueShopScreen extends RogueScreen {
         }
 
         @Override
-        public boolean press(float x, float y) {
-            items.setPressedCard(this);
-            return true;
-        }
-
-        @Override
         public boolean tap(float x, float y, int count) {
-            items.setPressedCard(null);
             if (!items.deal.arrived(index)) {
                 return true;
             }
@@ -219,7 +212,6 @@ public class RogueShopScreen extends RogueScreen {
 
         @Override
         public boolean longPress(float x, float y) {
-            items.setPressedCard(null);
             PaperCard card = item.card();
             if (card != null) {
                 List<PaperCard> previews = new ArrayList<>();
