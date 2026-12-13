@@ -147,13 +147,13 @@ public class RogueNewRunScreen extends RogueScreen {
     }
 
     private static String unlockAllText() {
-        return Localizer.getInstance().getMessage(RogueMetaProgress.getInstance().isDevUnlockAll() ? "lblRogueDevLockCommanders" : "lblRogueDevUnlockAll");
+        return Localizer.getInstance().getMessage(RogueMetaProgress.getInstance().isDevUnlockAllCommanders() ? "lblRogueDevLockCommanders" : "lblRogueDevUnlockAll");
     }
 
     private void devToggleUnlockAll() {
         RogueController.get().submit(() -> {
             RogueMetaProgress progress = RogueMetaProgress.getInstance();
-            progress.setDevUnlockAll(!progress.isDevUnlockAll());
+            progress.setDevUnlockAllCommanders(!progress.isDevUnlockAllCommanders());
             FThreads.invokeInEdtLater(() -> {
                 reloadRoster();
                 update();

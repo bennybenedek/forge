@@ -95,7 +95,7 @@ public enum VSubmenuRogueStart implements IVSubmenu<CSubmenuRogueStart> {
   private final FButton btnAether;
   private final FButton btnHistory;
 
-  private final FButton btnGeneratePlanebound = new FButton("Generate Planebound");
+  private final FButton btnGeneratePlanebound = new FButton(localizer.getMessage("lblRogueDevGeneratePlanebound"));
 
   // Dev buttons
   private final FButton btnDevUnlockAll = new FButton(localizer.getMessage("lblRogueDevUnlockAll"));
@@ -372,8 +372,8 @@ public enum VSubmenuRogueStart implements IVSubmenu<CSubmenuRogueStart> {
     pnlActions.add(btnAether);
     pnlActions.add(btnHistory);
     pnlActions.add(btnStats);
-    pnlActions.add(btnGeneratePlanebound);
     if (ForgePreferences.DEV_MODE) {
+      pnlActions.add(btnGeneratePlanebound);
       pnlActions.add(btnDevUnlockAll);
       pnlActions.add(btnDevNPCProgress);
     }
