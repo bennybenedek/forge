@@ -320,8 +320,20 @@ class DesktopRogueDecisions implements RogueDecisions {
     }
 
     @Override
+    public void setRunLoading(boolean loading) {
+        FThreads.invokeInEdtAndWait(() -> {
+            if (loading) {
+                SOverlayUtils.startGameOverlay(Localizer.getInstance().getMessage("lblLoadingNewGame"));
+                SOverlayUtils.showOverlay();
+            } else {
+                SOverlayUtils.hideOverlay();
+            }
+        });
+    }
+
+    @Override
     public void mapChanged(RogueRun run) {
-        CSubmenuRogueMap.SINGLETON_INSTANCE.update();
+        FThreads.invokeInEdtAndWait(() -> CSubmenuRogueMap.SINGLETON_INSTANCE.update());
     }
 
     @Override
@@ -334,6 +346,6 @@ class DesktopRogueDecisions implements RogueDecisions {
 
     @Override
     public void runEnded() {
-        CHomeUI.SINGLETON_INSTANCE.itemClick(EDocID.HOME_ROGUESTART);
+        FThreads.invokeInEdtAndWait(() -> CHomeUI.SINGLETON_INSTANCE.itemClick(EDocID.HOME_ROGUESTART));
     }
 }

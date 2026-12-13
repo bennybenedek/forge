@@ -11,7 +11,6 @@ import forge.gamemodes.rogue.flow.RogueStart;
 import forge.gamemodes.rogue.npc.NPC;
 import forge.gui.FThreads;
 import forge.gui.GuiBase;
-import forge.gui.SOverlayUtils;
 import forge.gui.framework.EDocID;
 import forge.gui.framework.ICDoc;
 import forge.gui.util.SGuiChoose;
@@ -482,8 +481,6 @@ public enum CSubmenuRogueStart implements ICDoc {
     RogueFlow flow = CSubmenuRogueMap.SINGLETON_INSTANCE.getFlow();
     startingRun = true;
     updateStartButtonState();
-    SOverlayUtils.startGameOverlay(Localizer.getInstance().getMessage("lblLoadingNewGame"));
-    SOverlayUtils.showOverlay();
     FThreads.invokeInBackgroundThread(() -> {
       try {
         flow.begin(start);
@@ -494,7 +491,6 @@ public enum CSubmenuRogueStart implements ICDoc {
             Localizer.getInstance().getMessage("lblRogueCommander")));
       } finally {
         FThreads.invokeInEdtLater(() -> {
-          SOverlayUtils.hideOverlay();
           startingRun = false;
           updateStartButtonState();
         });
