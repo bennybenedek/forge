@@ -616,8 +616,9 @@ public class RogueMetaProgress {
     public void setDevUnlockAllCommanders(boolean value) { devUnlockAllCommanders = value; }
 
     public void applyDevUnlocks(boolean allCommanders, boolean aetherCodexHistory, boolean customRuns,
-                                boolean descensionMode, boolean allDescensionLevels) {
-        if (!allCommanders && !aetherCodexHistory && !customRuns && !descensionMode && !allDescensionLevels) {
+                                boolean endlessMode, boolean descensionMode, boolean allDescensionLevels) {
+        if (!allCommanders && !aetherCodexHistory && !customRuns && !endlessMode
+                && !descensionMode && !allDescensionLevels) {
             return;
         }
 
@@ -630,6 +631,9 @@ public class RogueMetaProgress {
         }
         if (customRuns) {
             statValues.merge(RogueStats.RUNS_WON.getConditionKey(), 2, Integer::max);
+        }
+        if (endlessMode) {
+            endlessModeUnlocked = true;
         }
         if (descensionMode || allDescensionLevels) {
             applyDevDescensionUnlocks(allDescensionLevels);

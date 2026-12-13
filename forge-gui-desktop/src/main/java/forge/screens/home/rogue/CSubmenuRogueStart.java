@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import javax.swing.BoxLayout;
+import javax.swing.ButtonGroup;
 import javax.swing.SwingUtilities;
 import org.tinylog.Logger;
 
@@ -67,7 +68,7 @@ public enum CSubmenuRogueStart implements ICDoc {
     view.getBtnCommanderPrevious().setCommand(() -> selectAdjacentCommander(-1));
     view.getBtnCommanderNext().setCommand(() -> selectAdjacentCommander(1));
     if (ForgePreferences.DEV_MODE) {
-      view.getBtnGeneratePlanebound().addActionListener(e -> generatePlanebound());
+      view.getBtnGenerateContent().addActionListener(e -> generateContent());
       view.getBtnDevUnlockAll().addActionListener(e -> devUnlockContent());
       view.getBtnDevNPCProgress().addActionListener(e -> devEditNPCProgress());
     }
@@ -85,32 +86,89 @@ public enum CSubmenuRogueStart implements ICDoc {
     CHomeUI.SINGLETON_INSTANCE.itemClick(EDocID.HOME_ROGUEHISTORY);
   }
 
-  private void generatePlanebound() {
-    ActConfiguration act = SGuiChoose.oneOrNone("Select an Act", ActConfiguration.values(),
-        null, ActConfiguration::getDisplayName);
-    if (act == null) {
-      return;
+  private void generateContent() {
+    Localizer localizer = Localizer.getInstance();
+    FCheckBox chkPlanebound = new FCheckBox(localizer.getMessage("lblRogueGeneratePlanebound"));
+    FCheckBox chkCommander = new FCheckBox(localizer.getMessage("lblRogueGenerateCommander"));
+    ButtonGroup choices = new ButtonGroup();
+    choices.add(chkPlanebound);
+    choices.add(chkCommander);
+    SkinnedPanel panel = new SkinnedPanel();
+    panel.setOpaque(false);
+    panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
+    panel.add(chkPlanebound);
+    panel.add(chkCommander);
+
+    FOptionPane optionPane = new FOptionPane(null, localizer.getMessage("lblRogueDevGenerateContent"), null, panel,
+        List.of(localizer.getMessage("lblRogueGenerate"), localizer.getMessage("lblCancel")), 0);
+    optionPane.setButtonEnabled(0, false);
+    chkPlanebound.addItemListener(e -> optionPane.setButtonEnabled(0, choices.getSelection() != null));
+    chkCommander.addItemListener(e -> optionPane.setButtonEnabled(0, choices.getSelection() != null));
+    try {
+      optionPane.setVisible(true);
+      if (optionPane.getResult() != 0 || choices.getSelection() == null) {
+        return;
+      }
+    } finally {
+      optionPane.dispose();
     }
 
+    boolean planebound = chkPlanebound.isSelected();
+    ActConfiguration act = planebound
+        ? SGuiChoose.oneOrNone(localizer.getMessage("lblRogueSelectAct"), ActConfiguration.values(),
+            null, ActConfiguration::getDisplayName)
+        : null;
+    if (planebound && act == null) {
+      return;
+    }
     List<PaperCard> commanders = new CommanderSelectionDialog().show();
     if (commanders.isEmpty()) {
       return;
     }
 
-    view.getBtnGeneratePlanebound().setEnabled(false);
-    FThreads.invokeInBackgroundThread(() -> {
-      try {
-        Path saved = RoguePlaneboundDeckGenerator.generateAndSave(commanders, act);
-        FThreads.invokeInEdtLater(() -> FOptionPane.showMessageDialog(
-            "Saved " + saved.toAbsolutePath(), "Generate Planebound"));
-      } catch (IOException | RuntimeException e) {
-        Logger.warn(e, "Could not generate Planebound deck for {}", commanders.get(0).getName());
-        FThreads.invokeInEdtLater(() -> FOptionPane.showErrorDialog(
-            "Could not generate the Planebound deck. " + e.getMessage(), "Generate Planebound"));
-      } finally {
-        FThreads.invokeInEdtLater(() -> view.getBtnGeneratePlanebound().setEnabled(true));
+    view.getBtnGenerateContent().setEnabled(false);
+    FThreads.invokeInBackgroundThread(() -> generateAndSaveContent(commanders, act));
+  }
+
+  private void generateAndSaveContent(List<PaperCard> commanders, ActConfiguration act) {
+    Localizer localizer = Localizer.getInstance();
+    try {
+      Path saved;
+      if (act != null) {
+        saved = RoguePlaneboundDeckGenerator.generateAndSave(commanders, act);
+      } else {
+        RogueDeck generated = RogueCommanderDeckGenerator.generateForChosenCommander(commanders);
+        if (generated == null) {
+          throw new IllegalStateException(localizer.getMessage("lblRogueCouldNotGenerateDeck"));
+        }
+        generated.setAvatarIndex(new DesktopRogueDecisions().choosePortrait(
+            commanders.get(0), generated.getAvatarIndex()));
+        saved = RogueCommanderDeckGenerator.save(generated);
       }
-    });
+      FThreads.invokeInEdtLater(() -> showGeneratedContent(saved, act == null));
+    } catch (IOException | RuntimeException e) {
+      Logger.warn(e, "Could not generate Rogue content for {}", commanders.get(0).getName());
+      FThreads.invokeInEdtLater(() -> FOptionPane.showErrorDialog(
+          localizer.getMessage("lblRogueGenerateContentFailed", e.getMessage()),
+          localizer.getMessage("lblRogueDevGenerateContent")));
+    } finally {
+      FThreads.invokeInEdtLater(() -> view.getBtnGenerateContent().setEnabled(true));
+    }
+  }
+
+  private void showGeneratedContent(Path saved, boolean commander) {
+    Path absolute = saved.toAbsolutePath();
+    String files = absolute.toString();
+    if (commander) {
+      String fileName = absolute.getFileName().toString();
+      String stem = fileName.substring(0, fileName.length() - ".dck".length());
+      files += "\n" + absolute.resolveSibling(stem + "_rewards.dck")
+          + "\n" + absolute.resolveSibling(stem + ".meta");
+      loadAvailableCommanders();
+    }
+    Localizer localizer = Localizer.getInstance();
+    FOptionPane.showMessageDialog(localizer.getMessage("lblRogueGeneratedContentSaved", files),
+        localizer.getMessage("lblRogueDevGenerateContent"));
   }
 
   private void devUnlockContent() {
@@ -118,10 +176,11 @@ public enum CSubmenuRogueStart implements ICDoc {
     FCheckBox chkAllCommanders = new FCheckBox(localizer.getMessage("lblRogueDevUnlockAllCommanders"));
     FCheckBox chkAetherCodexHistory = new FCheckBox(localizer.getMessage("lblRogueDevUnlockAetherCodexHistory"));
     FCheckBox chkCustomRuns = new FCheckBox(localizer.getMessage("lblRogueDevUnlockCustomRuns"));
+    FCheckBox chkEndlessMode = new FCheckBox(localizer.getMessage("lblRogueDevUnlockEndlessMode"));
     FCheckBox chkDescensionMode = new FCheckBox(localizer.getMessage("lblRogueDescensionMode"));
     FCheckBox chkAllDescensionLevels = new FCheckBox(localizer.getMessage("lblRogueDevUnlockAllDescensionLevels"));
     List<FCheckBox> checkBoxes = List.of(chkAllCommanders, chkAetherCodexHistory, chkCustomRuns,
-        chkDescensionMode, chkAllDescensionLevels);
+        chkEndlessMode, chkDescensionMode, chkAllDescensionLevels);
     SkinnedPanel panel = new SkinnedPanel();
     panel.setOpaque(false);
     panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
@@ -141,7 +200,8 @@ public enum CSubmenuRogueStart implements ICDoc {
     }
 
     RogueMetaProgress.getInstance().applyDevUnlocks(chkAllCommanders.isSelected(), chkAetherCodexHistory.isSelected(),
-        chkCustomRuns.isSelected(), chkDescensionMode.isSelected(), chkAllDescensionLevels.isSelected());
+        chkCustomRuns.isSelected(), chkEndlessMode.isSelected(), chkDescensionMode.isSelected(),
+        chkAllDescensionLevels.isSelected());
     loadAvailableCommanders();
   }
 

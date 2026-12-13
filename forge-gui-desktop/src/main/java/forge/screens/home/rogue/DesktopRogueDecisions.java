@@ -26,6 +26,7 @@ import forge.sound.SoundEffectType;
 import forge.sound.SoundSystem;
 import forge.toolbox.FLabel;
 import forge.toolbox.FOptionPane;
+import forge.toolbox.FOverlay;
 import forge.toolbox.FScrollPane;
 import forge.toolbox.FSkin;
 import forge.toolbox.FSkin.SkinnedPanel;
@@ -325,6 +326,8 @@ class DesktopRogueDecisions implements RogueDecisions {
             if (loading) {
                 SOverlayUtils.startGameOverlay(Localizer.getInstance().getMessage("lblLoadingNewGame"));
                 SOverlayUtils.showOverlay();
+                FOverlay.SINGLETON_INSTANCE.getPanel().revalidate();
+                FOverlay.SINGLETON_INSTANCE.getPanel().repaint();
             } else {
                 SOverlayUtils.hideOverlay();
             }
