@@ -26,6 +26,7 @@ import forge.sound.SoundEffectType;
 import forge.sound.SoundSystem;
 import forge.toolbox.FLabel;
 import forge.toolbox.FOptionPane;
+import forge.toolbox.FOverlay;
 import forge.toolbox.FScrollPane;
 import forge.toolbox.FSkin;
 import forge.toolbox.FSkin.SkinnedPanel;
@@ -320,8 +321,22 @@ class DesktopRogueDecisions implements RogueDecisions {
     }
 
     @Override
+    public void setRunLoading(boolean loading) {
+        FThreads.invokeInEdtAndWait(() -> {
+            if (loading) {
+                SOverlayUtils.startGameOverlay(Localizer.getInstance().getMessage("lblLoadingNewGame"));
+                SOverlayUtils.showOverlay();
+                FOverlay.SINGLETON_INSTANCE.getPanel().revalidate();
+                FOverlay.SINGLETON_INSTANCE.getPanel().repaint();
+            } else {
+                SOverlayUtils.hideOverlay();
+            }
+        });
+    }
+
+    @Override
     public void mapChanged(RogueRun run) {
-        CSubmenuRogueMap.SINGLETON_INSTANCE.update();
+        FThreads.invokeInEdtAndWait(() -> CSubmenuRogueMap.SINGLETON_INSTANCE.update());
     }
 
     @Override
@@ -334,6 +349,6 @@ class DesktopRogueDecisions implements RogueDecisions {
 
     @Override
     public void runEnded() {
-        CHomeUI.SINGLETON_INSTANCE.itemClick(EDocID.HOME_ROGUESTART);
+        FThreads.invokeInEdtAndWait(() -> CHomeUI.SINGLETON_INSTANCE.itemClick(EDocID.HOME_ROGUESTART));
     }
 }

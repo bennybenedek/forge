@@ -71,26 +71,28 @@ public final class RogueController {
         }
     }
 
-    /** On the GUI thread: starts a run with Forge's loading overlay while the flow is working. */
-    public void begin(RogueStart start) {
-        LoadingOverlay loader = new LoadingOverlay(Localizer.getInstance().getMessage("lblLoadingNewGame"), true);
-        if (submitIfIdle(() -> {
+    void setRunLoading(boolean runLoading) {
+        CompletableFuture<Void> updated = new CompletableFuture<>();
+        FThreads.invokeInEdtLater(() -> {
             try {
-                flow.begin(start);
-            } finally {
-                FThreads.invokeInEdtLater(() -> {
-                    loader.hide();
-                    if (loading == loader) {
-                        loading = null;
-                    }
-                });
+                if (runLoading) {
+                    loading = new LoadingOverlay(Localizer.getInstance().getMessage("lblLoadingNewGame"), true);
+                    updateLoading();
+                } else if (loading != null) {
+                    loading.hide();
+                    loading = null;
+                }
+                updated.complete(null);
+            } catch (RuntimeException e) {
+                updated.completeExceptionally(e);
             }
-        })) {
-            loading = loader;
-            updateLoading();
-        } else {
-            reshowOpenQuestion();
-        }
+        });
+        updated.join();
+    }
+
+    /** On the GUI thread: starts a run on the flow thread. */
+    public void begin(RogueStart start) {
+        submit(() -> flow.begin(start));
     }
 
     /** On the flow thread: waits for the player's answer, during which the buttons work. */
