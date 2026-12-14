@@ -4,11 +4,14 @@ import forge.game.GameView;
 import forge.gamemodes.rogue.CodexHelper;
 import forge.gamemodes.rogue.PreviewReference;
 import forge.gamemodes.rogue.PreviewReferenceType;
+import forge.gamemodes.rogue.RogueCommanderDeckGenerator;
 import forge.gamemodes.rogue.RogueConfig;
 import forge.gamemodes.rogue.RogueDeck;
 import forge.gamemodes.rogue.RogueIO;
 import forge.gamemodes.rogue.RogueMetaProgress;
 import forge.gamemodes.rogue.RoguePlanebound;
+import forge.gamemodes.rogue.RoguePlaneboundDeckGenerator;
+import forge.gamemodes.rogue.RoguePlaneboundDeckGenerator.ActConfiguration;
 import forge.gamemodes.rogue.RogueRun;
 import forge.gamemodes.rogue.RogueRunHistoryEntry;
 import forge.gamemodes.rogue.RogueStats;
@@ -37,7 +40,10 @@ import forge.sound.SoundEffectType;
 import forge.sound.SoundSystem;
 import forge.util.Localizer;
 import forge.util.MyRandom;
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -464,6 +470,57 @@ public final class RogueFlow {
         progress.notifyEndlessModeUnlocked();
         for (NPCContext ctx : NPCEncounterComposite.INSTANCE.onBetweenRuns(progress)) {
             decisions.chooseBoon(ctx, new ChoiceRerollContext());
+        }
+    }
+
+    /** Generates a deck for the picked Act and commanders, and saves it among the curated Planebounds. */
+    public void generatePlanebound() {
+        Localizer localizer = Localizer.getInstance();
+        // devPick answers current on cancel, so a null current marks a cancel
+        ActConfiguration act = decisions.devPick(localizer.getMessage("lblRogueSelectAct"),
+            Arrays.asList(ActConfiguration.values()), Collections.singletonList(null), 1).get(0);
+        if (act == null) {
+            return;
+        }
+        List<PaperCard> commanders = decisions.chooseCommanders();
+        if (commanders.isEmpty()) {
+            return;
+        }
+        String title = localizer.getMessage("lblRogueGeneratePlanebound");
+        try {
+            Path saved = RoguePlaneboundDeckGenerator.generateAndSave(commanders, act);
+            decisions.showMessage(title, localizer.getMessage("lblRogueSavedPlanebound", saved.toAbsolutePath()));
+        } catch (IOException | RuntimeException e) {
+            Logger.warn(e, "Could not generate Planebound deck for {}", commanders.get(0).getName());
+            decisions.showMessage(title, localizer.getMessage("lblRogueCouldNotGeneratePlanebound", String.valueOf(e.getMessage())));
+        }
+    }
+
+    /** Exports a Chosen One Commander and its rewards without starting a run. Returns whether the files were saved. */
+    public boolean generateRogueCommander() {
+        List<PaperCard> commanders = decisions.chooseCommanders();
+        if (commanders.isEmpty()) {
+            return false;
+        }
+        Localizer localizer = Localizer.getInstance();
+        String title = localizer.getMessage("lblRogueGenerateCommander");
+        try {
+            RogueDeck generated = RogueCommanderDeckGenerator.generateForChosenCommander(commanders);
+            if (generated == null) {
+                throw new IllegalStateException(localizer.getMessage("lblRogueCouldNotGenerateDeck"));
+            }
+            generated.setAvatarIndex(decisions.choosePortrait(commanders.get(0), generated.getAvatarIndex()));
+            Path saved = RogueCommanderDeckGenerator.save(generated).toAbsolutePath();
+            String fileName = saved.getFileName().toString();
+            String stem = fileName.substring(0, fileName.length() - ".dck".length());
+            String files = saved + "\n" + saved.resolveSibling(stem + "_rewards.dck")
+                + "\n" + saved.resolveSibling(stem + ".meta");
+            decisions.showMessage(title, localizer.getMessage("lblRogueGeneratedContentSaved", files));
+            return true;
+        } catch (IOException | RuntimeException e) {
+            Logger.warn(e, "Could not generate Rogue Commander for {}", commanders.get(0).getName());
+            decisions.showMessage(title, localizer.getMessage("lblRogueGenerateContentFailed", String.valueOf(e.getMessage())));
+            return false;
         }
     }
 

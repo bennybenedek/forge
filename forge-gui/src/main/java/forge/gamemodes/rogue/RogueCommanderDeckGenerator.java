@@ -36,6 +36,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -105,7 +106,7 @@ public final class RogueCommanderDeckGenerator {
 
     /** Save a generated Commander, its rewards, and experimental metadata without replacing existing content. */
     public static Path save(RogueDeck rogueDeck) throws IOException {
-        Path directory = Path.of(ForgeConstants.RES_DIR, "rogue", "commanders");
+        Path directory = Paths.get(ForgeConstants.RES_DIR, "rogue", "commanders");
         String name = rogueDeck.getCommanderCardName();
         String slug = name.toLowerCase(Locale.ROOT)
             .replaceAll("[^a-z0-9]+", "_").replaceAll("^_|_$", "");

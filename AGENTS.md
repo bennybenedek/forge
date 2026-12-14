@@ -28,6 +28,8 @@ This repository is a Java 17+ multi-module Maven project (Forge / Rogue Commande
 - Preserve existing naming conventions when extending code; rename or extend within the established local vocabulary instead of introducing a new conceptual naming pattern for the same behavior.
 - Avoid method overloads by default. Prefer one explicit method signature with nullable/empty parameters when appropriate, and only add overloads if the user explicitly wants them or there is a strong established pattern nearby.
 - Check nearby code before editing; match the established approach in that package/module.
+- Unless the user explicitly specifies otherwise, new or changed views and functions must work on both desktop and Android. Include both platforms in the plan and implementation scope; do not infer a desktop-only exception from an initial file list.
+- For UI changes, inspect both desktop and mobile entry points, action handlers, shared localization, persistence, and refresh paths. Before declaring completion, verify that the Android action is reachable and invokes the intended behavior. Leave manual UI checks to the user.
 - Before implementing non-trivial Rogue Commander UI/effect plumbing, inspect and follow a nearby established pattern, and do not add new helper methods/classes unless they are in the agreed plan or clearly remove real duplication without hiding ownership boundaries.
 - Reuse existing mechanisms for UI, loading, events, persistence, and rendering before adding helpers.
 - Avoid changes to shared/core Forge code (`forge-core`, `forge-game`, and generic shared desktop infrastructure) when a Rogue Commander-local fix can solve the issue. Only touch shared/core code when there is no reasonable Rogue-scoped solution, and call that out explicitly.

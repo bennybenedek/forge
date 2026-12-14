@@ -4,7 +4,6 @@ import forge.util.Localizer;
 import forge.ImageCache;
 import forge.ImageKeys;
 import forge.gamemodes.rogue.*;
-import forge.gamemodes.rogue.RoguePlaneboundDeckGenerator.ActConfiguration;
 import forge.gamemodes.rogue.effect.*;
 import forge.gamemodes.rogue.flow.RogueFlow;
 import forge.gamemodes.rogue.flow.RogueStart;
@@ -13,15 +12,11 @@ import forge.gui.FThreads;
 import forge.gui.GuiBase;
 import forge.gui.framework.EDocID;
 import forge.gui.framework.ICDoc;
-import forge.gui.util.SGuiChoose;
-import forge.item.PaperCard;
 import forge.localinstance.properties.ForgePreferences;
 import forge.screens.home.CHomeUI;
 import forge.toolbox.FCheckBox;
 import forge.toolbox.FOptionPane;
 import forge.toolbox.FSkin.SkinnedPanel;
-import java.io.IOException;
-import java.nio.file.Path;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -114,61 +109,19 @@ public enum CSubmenuRogueStart implements ICDoc {
     }
 
     boolean planebound = chkPlanebound.isSelected();
-    ActConfiguration act = planebound
-        ? SGuiChoose.oneOrNone(localizer.getMessage("lblRogueSelectAct"), ActConfiguration.values(),
-            null, ActConfiguration::getDisplayName)
-        : null;
-    if (planebound && act == null) {
-      return;
-    }
-    List<PaperCard> commanders = new CommanderSelectionDialog().show();
-    if (commanders.isEmpty()) {
-      return;
-    }
-
     view.getBtnGenerateContent().setEnabled(false);
-    FThreads.invokeInBackgroundThread(() -> generateAndSaveContent(commanders, act));
-  }
-
-  private void generateAndSaveContent(List<PaperCard> commanders, ActConfiguration act) {
-    Localizer localizer = Localizer.getInstance();
-    try {
-      Path saved;
-      if (act != null) {
-        saved = RoguePlaneboundDeckGenerator.generateAndSave(commanders, act);
-      } else {
-        RogueDeck generated = RogueCommanderDeckGenerator.generateForChosenCommander(commanders);
-        if (generated == null) {
-          throw new IllegalStateException(localizer.getMessage("lblRogueCouldNotGenerateDeck"));
+    FThreads.invokeInBackgroundThread(() -> {
+      try {
+        RogueFlow flow = CSubmenuRogueMap.SINGLETON_INSTANCE.getFlow();
+        if (planebound) {
+          flow.generatePlanebound();
+        } else if (flow.generateRogueCommander()) {
+          FThreads.invokeInEdtLater(this::loadAvailableCommanders);
         }
-        generated.setAvatarIndex(new DesktopRogueDecisions().choosePortrait(
-            commanders.get(0), generated.getAvatarIndex()));
-        saved = RogueCommanderDeckGenerator.save(generated);
+      } finally {
+        FThreads.invokeInEdtLater(() -> view.getBtnGenerateContent().setEnabled(true));
       }
-      FThreads.invokeInEdtLater(() -> showGeneratedContent(saved, act == null));
-    } catch (IOException | RuntimeException e) {
-      Logger.warn(e, "Could not generate Rogue content for {}", commanders.get(0).getName());
-      FThreads.invokeInEdtLater(() -> FOptionPane.showErrorDialog(
-          localizer.getMessage("lblRogueGenerateContentFailed", e.getMessage()),
-          localizer.getMessage("lblRogueDevGenerateContent")));
-    } finally {
-      FThreads.invokeInEdtLater(() -> view.getBtnGenerateContent().setEnabled(true));
-    }
-  }
-
-  private void showGeneratedContent(Path saved, boolean commander) {
-    Path absolute = saved.toAbsolutePath();
-    String files = absolute.toString();
-    if (commander) {
-      String fileName = absolute.getFileName().toString();
-      String stem = fileName.substring(0, fileName.length() - ".dck".length());
-      files += "\n" + absolute.resolveSibling(stem + "_rewards.dck")
-          + "\n" + absolute.resolveSibling(stem + ".meta");
-      loadAvailableCommanders();
-    }
-    Localizer localizer = Localizer.getInstance();
-    FOptionPane.showMessageDialog(localizer.getMessage("lblRogueGeneratedContentSaved", files),
-        localizer.getMessage("lblRogueDevGenerateContent"));
+    });
   }
 
   private void devUnlockContent() {
