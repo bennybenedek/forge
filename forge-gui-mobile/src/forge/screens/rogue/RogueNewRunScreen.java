@@ -141,9 +141,9 @@ public class RogueNewRunScreen extends RogueScreen {
     private void openDevMenu() {
         List<RogueRunMenu.Item> items = List.of(new RogueRunMenu.Item(Localizer.getInstance().getMessage("lblRogueDevUnlockAll"),
             () -> new RogueSheet(new DevUnlockSheet(), 280).show()),
-            new RogueRunMenu.Item(Localizer.getInstance().getMessage("lblRogueDevNpcProgress"), () -> Forge.openScreen(new RogueNpcProgressScreen())),
             new RogueRunMenu.Item(Localizer.getInstance().getMessage("lblRogueDevGenerateContent"),
-                () -> new RogueSheet(new DevGenerateSheet(), 160).show()));
+                () -> new RogueSheet(new DevGenerateSheet(), 160).show()),
+            new RogueRunMenu.Item(Localizer.getInstance().getMessage("lblRogueDevNpcProgress"), () -> Forge.openScreen(new RogueNpcProgressScreen())));
         // Upright the menu opens under its button at the top; the run menu places itself above the y it is given
         float u = RogueLook.unit();
         RogueRunMenu.show(items, devMenu.getBottom() + (items.size() * 31 + 18) * u);
