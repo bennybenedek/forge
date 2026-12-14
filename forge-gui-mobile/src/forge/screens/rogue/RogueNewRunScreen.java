@@ -141,7 +141,9 @@ public class RogueNewRunScreen extends RogueScreen {
     private void openDevMenu() {
         List<RogueRunMenu.Item> items = List.of(new RogueRunMenu.Item(Localizer.getInstance().getMessage("lblRogueDevUnlockAll"),
             () -> new RogueSheet(new DevUnlockSheet(), 280).show()),
-            new RogueRunMenu.Item(Localizer.getInstance().getMessage("lblRogueDevNpcProgress"), () -> Forge.openScreen(new RogueNpcProgressScreen())));
+            new RogueRunMenu.Item(Localizer.getInstance().getMessage("lblRogueDevNpcProgress"), () -> Forge.openScreen(new RogueNpcProgressScreen())),
+            new RogueRunMenu.Item(Localizer.getInstance().getMessage("lblRogueDevGenerateContent"),
+                () -> new RogueSheet(new DevGenerateSheet(), 160).show()));
         // Upright the menu opens under its button at the top; the run menu places itself above the y it is given
         float u = RogueLook.unit();
         RogueRunMenu.show(items, devMenu.getBottom() + (items.size() * 31 + 18) * u);
@@ -679,6 +681,77 @@ public class RogueNewRunScreen extends RogueScreen {
         protected ScrollBounds layoutAndGetScrollBounds(float visibleWidth, float visibleHeight) {
             getChildAt(0).setBounds(0, 0, visibleWidth, Math.max(contentHeight, visibleHeight));
             return new ScrollBounds(visibleWidth, contentHeight);
+        }
+    }
+
+    private class DevGenerateSheet extends FContainer {
+        private final List<String> options;
+        private int selected = -1;
+        private final RogueButton cancel;
+        private final RogueButton generate;
+
+        DevGenerateSheet() {
+            Localizer localizer = Localizer.getInstance();
+            options = List.of(localizer.getMessage("lblRogueGeneratePlanebound"),
+                localizer.getMessage("lblRogueGenerateCommander"));
+            cancel = add(new RogueButton(localizer.getMessage("lblCancel"), null, RogueButton.State.NORMAL,
+                () -> FOverlay.getTopOverlay().hide()));
+            generate = add(new RogueButton(localizer.getMessage("lblRogueGenerate"), null,
+                RogueButton.State.DISABLED, this::generate));
+        }
+
+        private void generate() {
+            boolean planebound = selected == 0;
+            FOverlay.getTopOverlay().hide();
+            RogueController controller = RogueController.get();
+            controller.submit(() -> {
+                if (planebound) {
+                    controller.flow().generatePlanebound();
+                } else if (controller.flow().generateRogueCommander()) {
+                    FThreads.invokeInEdtLater(() -> {
+                        reloadRoster();
+                        update();
+                    });
+                }
+            });
+        }
+
+        @Override
+        protected void doLayout(float width, float height) {
+            float u = RogueLook.unit();
+            float bw = (width - 4 * u) / 2;
+            cancel.setBounds(0, height - 30 * u, bw, 30 * u);
+            generate.setBounds(bw + 4 * u, cancel.getTop(), bw, 30 * u);
+        }
+
+        @Override
+        public boolean tap(float x, float y, int count) {
+            float u = RogueLook.unit();
+            int choice = (int) ((y - 28 * u) / (31 * u));
+            if (y >= 28 * u && choice < options.size() && y < (55 + choice * 31) * u) {
+                selected = choice;
+                generate.setState(RogueButton.State.MAIN);
+            }
+            return true;
+        }
+
+        @Override
+        protected void drawBackground(Graphics g) {
+            float u = RogueLook.unit();
+            float w = getWidth();
+            RogueLook.fit(g, Localizer.getInstance().getMessage("lblRogueDevGenerateContent"), 0, 0, 1.4f,
+                RogueLook.INK, w, Align.center);
+            for (int i = 0; i < options.size(); i++) {
+                float y = (28 + i * 31) * u;
+                boolean on = selected == i;
+                RogueLook.tile(g, 0, y, w, 27 * u, on);
+                g.fillRect(RogueLook.INK, 8 * u, y + 7 * u, 13 * u, 13 * u);
+                g.fillRect(RogueLook.PALE, 9.4f * u, y + 8.4f * u, 10.2f * u, 10.2f * u);
+                if (on) {
+                    RogueLook.item(g, "OK", 7 * u, y + 4 * u, 15 * u);
+                }
+                RogueLook.fit(g, options.get(i), 28 * u, y + 7 * u, 1, RogueLook.INK, w - 36 * u, Align.left);
+            }
         }
     }
 
