@@ -1,19 +1,25 @@
 package forge.deck;
 
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.Map.Entry;
+
+import com.google.common.collect.Iterables;
 
 import forge.card.CardRules;
 import forge.card.CardType;
+import forge.card.CardType.CoreType;
 import forge.card.ColorSet;
 import forge.card.MagicColor;
 import forge.card.mana.ManaCost;
 import forge.game.GameFormat;
 import forge.item.PaperCard;
+import forge.item.PaperCardPredicates;
 import forge.model.FModel;
 import forge.util.Localizer;
 
 /**
- * Immutable-ish snapshot of the numbers shown on the mobile deck statistics screen.
+ * Deck summary and mana charts.
  * Colour arrays are indexed in WUBRG + colourless order.
  */
 public class DeckStatistics {
@@ -29,29 +35,38 @@ public class DeckStatistics {
     public final int[] pips = new int[COLOR_COUNT];
     public final int[] landSources = new int[COLOR_COUNT];
 
-    public int totalCards;
-    public int landCount;
-    public int nonLandCount;
-    public double averageCmc; //over non-land cards
+    public record Summary(int totalCards, int landCount, long totalManaCost, double expectedLands,
+                          Map<CoreType, Integer> typeCounts, int otherTypes) {
+        public int typeCount(CoreType type) {
+            return typeCounts.getOrDefault(type, 0);
+        }
 
-    //each card is counted once, using the primary type below
-    public int creatures, instants, sorceries, artifacts, enchantments, planeswalkers, battles, otherTypes;
+        public double averageManaCost() {
+            return Math.round((double) totalManaCost / Math.max(1, totalCards) * 100) / 100.0;
+        }
+
+        public double averageManaCostWithoutLands() {
+            return Math.round((double) totalManaCost / Math.max(1, totalCards - landCount) * 100) / 100.0;
+        }
+    }
+
+    public Summary summary = new Summary(0, 0, 0, 0, Map.of(), 0);
 
     public int totalPips;
     public int totalLandSources;
     /** One line per format with a points list that the cards use points in, or null when there is none. */
     public String pointsSummary;
 
-    /** Builds statistics from the main deck (plus commander section, if any). */
+    /** Deck composition includes commanders. Only the main deck supplies the opening hand. */
     public static DeckStatistics fromDeck(Deck deck) {
         DeckStatistics stats = new DeckStatistics();
         if (deck == null) {
             return stats;
         }
-        stats.add(deck.getMain());
-        if (deck.has(DeckSection.Commander)) {
-            stats.add(deck.get(DeckSection.Commander));
-        }
+        CardPool main = deck.getMain();
+        Iterable<Entry<PaperCard, Integer>> cards = deck.has(DeckSection.Commander)
+                ? Iterables.concat(main, deck.get(DeckSection.Commander)) : main;
+        stats.summary = collect(cards, main, stats);
         stats.finish();
         stats.pointsSummary = pointsSummary(deck);
         return stats;
@@ -81,40 +96,73 @@ public class DeckStatistics {
 
     public static DeckStatistics fromPool(Iterable<Entry<PaperCard, Integer>> pool) {
         DeckStatistics stats = new DeckStatistics();
-        stats.add(pool);
+        stats.summary = collect(pool, null, stats);
         stats.finish();
         return stats;
     }
 
-    private long cmcSum;
+    public static boolean isOrHasLandFace(final CardRules rules) {
+        if (rules.getType().isLand()) return true;
+        return rules.getOtherPart() != null && rules.getOtherPart().getType().isLand();
+    }
 
-    private void add(Iterable<Entry<PaperCard, Integer>> pool) {
-        if (pool == null) { return; }
+    /** Supply the main deck separately when the analyzed pool differs from the opening-hand pool. */
+    public static Summary calculateSummary(Iterable<Entry<PaperCard, Integer>> pool, CardPool mainDeck) {
+        return collect(pool, mainDeck, null);
+    }
+
+    private static Summary collect(Iterable<Entry<PaperCard, Integer>> pool, CardPool mainDeck, DeckStatistics charts) {
+        if (pool == null) { return new Summary(0, 0, 0, 0, Map.of(), 0); }
+        int total = 0;
+        long totalManaCost = 0;
+        int lands = 0;
+        Map<CoreType, Integer> typeCounts = new EnumMap<>(CoreType.class);
+        int otherTypes = 0;
         for (Entry<PaperCard, Integer> entry : pool) {
             PaperCard card = entry.getKey();
             int qty = entry.getValue();
             CardRules rules = card.getRules();
             if (rules == null || qty <= 0) { continue; }
-            addCard(rules, qty);
+            total += qty;
+            totalManaCost += (long) rules.getManaCost().getCMC() * qty;
+            if (isOrHasLandFace(rules)) {
+                lands += qty;
+            }
+            // Count every matching type, but only count a card once in the deck total.
+            boolean matched = false;
+            for (CoreType type : rules.getType().getCoreTypes()) {
+                if (type.isPermanent || CoreType.spellTypes.contains(type)) {
+                    typeCounts.merge(type, qty, Integer::sum);
+                    matched = true;
+                }
+            }
+            if (!matched) {
+                otherTypes += qty;
+            }
+            if (charts != null) {
+                charts.addCard(rules, qty);
+            }
         }
+
+        int librarySize = total;
+        int libraryLands = lands;
+        if (mainDeck != null && mainDeck != pool) {
+            librarySize = mainDeck.countAll();
+            libraryLands = mainDeck.countAll(PaperCardPredicates.fromRules(DeckStatistics::isOrHasLandFace));
+        }
+        double expected = librarySize == 0 ? 0 : 7 * ((double) libraryLands / librarySize);
+        return new Summary(total, lands, totalManaCost, Math.round(expected * 100) / 100.0, typeCounts, otherTypes);
     }
 
     private void addCard(CardRules rules, int qty) {
         CardType type = rules.getType();
-        totalCards += qty;
-
         if (type.isLand()) {
-            landCount += qty;
             addLandSources(rules, qty);
             return;
         }
 
-        nonLandCount += qty;
         ManaCost cost = rules.getManaCost();
-        int cmc = cost.getCMC();
-        cmcSum += (long) cmc * qty;
-
-        int bucket = Math.min(cmc, CURVE_BUCKETS - 1);
+        int bucket = Math.min(cost.getCMC(), CURVE_BUCKETS - 1);
         if (type.isInstant() || type.isSorcery()) {
             spellCurve[bucket] += qty;
         } else {
@@ -125,15 +173,6 @@ public class DeckStatistics {
         for (int i = 0; i < COLOR_COUNT; i++) {
             pips[i] += shards[i] * qty;
         }
-
-        if (type.isCreature()) { creatures += qty; }
-        else if (type.isPlaneswalker()) { planeswalkers += qty; }
-        else if (type.isBattle()) { battles += qty; }
-        else if (type.isInstant()) { instants += qty; }
-        else if (type.isSorcery()) { sorceries += qty; }
-        else if (type.isArtifact()) { artifacts += qty; }
-        else if (type.isEnchantment()) { enchantments += qty; }
-        else { otherTypes += qty; }
     }
 
     private void addLandSources(CardRules rules, int qty) {
@@ -151,7 +190,6 @@ public class DeckStatistics {
     }
 
     private void finish() {
-        averageCmc = nonLandCount == 0 ? 0 : (double) cmcSum / nonLandCount;
         totalPips = 0;
         totalLandSources = 0;
         for (int i = 0; i < COLOR_COUNT; i++) {
@@ -168,7 +206,11 @@ public class DeckStatistics {
         return max;
     }
 
+    public static String formatCount(int value, int total) {
+        return value + " (" + percent(value, total) + "%)";
+    }
+
     public static int percent(int value, int total) {
-        return total <= 0 ? 0 : Math.round(value * 100f / total);
+        return total <= 0 ? 0 : (int) Math.round(value * 100.0 / total);
     }
 }

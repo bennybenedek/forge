@@ -11,14 +11,15 @@ import forge.Graphics;
 import forge.assets.FSkinColor;
 import forge.assets.FSkinFont;
 import forge.card.CardFaceSymbols;
+import forge.card.CardType.CoreType;
 import forge.toolbox.FDisplayObject;
 import forge.toolbox.FScrollPane;
 import forge.util.Utils;
 
 /**
- * Deck statistics dashboard: mana curve, card types and mana identity.
+ * Deck statistics dashboard: deck summary above the mana curve, card types and mana identity.
  * Landscape: curve and types side by side with mana identity as a full width row below.
- * Portrait: all three cards stacked vertically (mana identity as a 3x2 grid), scrollable.
+ * Portrait: all cards stacked vertically (mana identity as a 3x2 grid), scrollable.
  */
 public class FDeckStatsView extends FScrollPane {
     private static final Color PERMANENT = accent(5, 150, 105);
@@ -35,6 +36,7 @@ public class FDeckStatsView extends FScrollPane {
     private DeckStatistics stats = new DeckStatistics();
     private boolean landscape;
 
+    private final SummaryCard summaryCard = add(new SummaryCard());
     private final CurveCard curveCard = add(new CurveCard());
     private final TypesCard typesCard = add(new TypesCard());
     private final IdentityCard identityCard = add(new IdentityCard());
@@ -87,6 +89,7 @@ public class FDeckStatsView extends FScrollPane {
 
     public void setStatistics(DeckStatistics stats0) {
         stats = stats0 == null ? new DeckStatistics() : stats0;
+        summaryCard.setSummary(stats.summary);
         revalidate(); //row counts can change the portrait layout height
     }
 
@@ -96,34 +99,35 @@ public class FDeckStatsView extends FScrollPane {
         final float gap = Utils.scale(8);
         landscape = visibleWidth > visibleHeight;
 
-        float totalHeight;
+        float width = visibleWidth - 2 * pad;
+        float summaryHeight = titleHeight() + summaryCard.rows.length * Utils.scale(24) + 2 * innerPad();
+        summaryCard.setBounds(pad, pad, width, summaryHeight);
+        float y = pad + summaryHeight + gap;
         if (landscape) {
-            float colWidth = (visibleWidth - 2 * pad - gap) / 2;
+            float colWidth = (width - gap) / 2;
             float availHeight = visibleHeight - 2 * pad - gap;
             float topHeight = Math.max(availHeight * 0.42f, Utils.scale(150));
             float bottomHeight = Math.max(availHeight - topHeight, Utils.scale(250));
 
-            curveCard.setBounds(pad, pad, colWidth, topHeight);
-            typesCard.setBounds(pad + colWidth + gap, pad, colWidth, topHeight);
-            identityCard.setBounds(pad, pad + topHeight + gap, visibleWidth - 2 * pad, bottomHeight);
-            totalHeight = pad + topHeight + gap + bottomHeight + pad;
+            curveCard.setBounds(pad, y, colWidth, topHeight);
+            typesCard.setBounds(pad + colWidth + gap, y, colWidth, topHeight);
+            y += topHeight + gap;
+            identityCard.setBounds(pad, y, width, bottomHeight);
+            y += bottomHeight + pad;
         }
         else {
-            float width = visibleWidth - 2 * pad;
             float curveHeight = Math.max(width * 0.7f, Utils.scale(210));
             float typesHeight = titleHeight() + typesCard.rows().size() * rowHeight() + footerHeight() + innerPad() * 2;
             float identityHeight = titleHeight() + 2 * cellHeight() + innerPad() * 2;
 
-            float y = pad;
             curveCard.setBounds(pad, y, width, curveHeight);
             y += curveHeight + gap;
             typesCard.setBounds(pad, y, width, typesHeight);
             y += typesHeight + gap;
             identityCard.setBounds(pad, y, width, identityHeight);
             y += identityHeight + pad;
-            totalHeight = y;
         }
-        return new ScrollBounds(visibleWidth, totalHeight);
+        return new ScrollBounds(visibleWidth, y);
     }
 
     //-------------------------------------------------------------------------------------------------------------
@@ -199,10 +203,47 @@ public class FDeckStatsView extends FScrollPane {
 
     //-------------------------------------------------------------------------------------------------------------
 
+    private class SummaryCard extends Card {
+        private String[][] rows;
+
+        SummaryCard() {
+            setSummary(stats.summary);
+        }
+
+        void setSummary(DeckStatistics.Summary summary) {
+            rows = new String[][] {
+                {"lblTotalCards", String.valueOf(summary.totalCards())},
+                {"lblTotalManaCost", String.valueOf(summary.totalManaCost())},
+                {"lblAverageManaCost", String.format("%.2f", summary.averageManaCost())},
+                {"lblAverageManaCostWithoutLands", String.format("%.2f", summary.averageManaCostWithoutLands())},
+                {"lblExpectedLands", String.format("%.2f", summary.expectedLands())}
+            };
+        }
+
+        @Override
+        protected String title() {
+            return msg("lblSummary");
+        }
+
+        @Override
+        protected void drawContent(Graphics g, float x, float y, float w, float h) {
+            FSkinFont font = FSkinFont.get(12);
+            float rowH = h / rows.length;
+            for (String[] row : rows) {
+                float valueW = font.getBounds(row[1]).width + Utils.scale(2);
+                g.drawText(msg(row[0]), font, textDim(), x, y, w - valueW - Utils.scale(10), rowH, false, Align.left, true);
+                g.drawText(row[1], font, textMain(), x + w - valueW, y, valueW, rowH, false, Align.right, true);
+                y += rowH;
+            }
+        }
+    }
+
+    //-------------------------------------------------------------------------------------------------------------
+
     private class CurveCard extends Card {
         @Override
         protected String title() {
-            return msg("lblManaCurve") + String.format(" (avg %.2f)", stats.averageCmc);
+            return msg("lblManaCurve");
         }
 
         @Override
@@ -257,13 +298,15 @@ public class FDeckStatsView extends FScrollPane {
 
     //-------------------------------------------------------------------------------------------------------------
 
-    private static class TypeRow {
+    private class TypeRow {
         final String label;
         final int count;
+        final String value;
         final Color color;
         TypeRow(String label0, int count0, Color color0) {
             label = label0;
             count = count0;
+            value = DeckStatistics.formatCount(count, stats.summary.totalCards());
             color = color0;
         }
     }
@@ -271,21 +314,22 @@ public class FDeckStatsView extends FScrollPane {
     private class TypesCard extends Card {
         List<TypeRow> rows() {
             List<TypeRow> rows = new ArrayList<>();
-            rows.add(new TypeRow(msg("lblCreature"), stats.creatures, accent(16, 185, 129)));
-            rows.add(new TypeRow(msg("lblInstant"), stats.instants, accent(59, 130, 246)));
-            rows.add(new TypeRow(msg("lblSorcery"), stats.sorceries, accent(168, 85, 247)));
-            rows.add(new TypeRow(msg("lblArtifact"), stats.artifacts, accent(156, 163, 175)));
-            rows.add(new TypeRow(msg("lblEnchantment"), stats.enchantments, accent(245, 158, 11)));
-            if (stats.planeswalkers > 0) {
-                rows.add(new TypeRow(msg("lblPlaneswalker"), stats.planeswalkers, accent(236, 72, 153)));
+            DeckStatistics.Summary summary = stats.summary;
+            rows.add(new TypeRow(msg("lblCreature"), summary.typeCount(CoreType.Creature), accent(16, 185, 129)));
+            rows.add(new TypeRow(msg("lblInstant"), summary.typeCount(CoreType.Instant), accent(59, 130, 246)));
+            rows.add(new TypeRow(msg("lblSorcery"), summary.typeCount(CoreType.Sorcery), accent(168, 85, 247)));
+            rows.add(new TypeRow(msg("lblArtifact"), summary.typeCount(CoreType.Artifact), accent(156, 163, 175)));
+            rows.add(new TypeRow(msg("lblEnchantment"), summary.typeCount(CoreType.Enchantment), accent(245, 158, 11)));
+            if (summary.typeCount(CoreType.Planeswalker) > 0) {
+                rows.add(new TypeRow(msg("lblPlaneswalker"), summary.typeCount(CoreType.Planeswalker), accent(236, 72, 153)));
             }
-            if (stats.battles > 0) {
-                rows.add(new TypeRow(msg("lblBattle"), stats.battles, accent(239, 68, 68)));
+            if (summary.typeCount(CoreType.Battle) > 0) {
+                rows.add(new TypeRow(msg("lblBattle"), summary.typeCount(CoreType.Battle), accent(239, 68, 68)));
             }
-            if (stats.otherTypes > 0) {
-                rows.add(new TypeRow(msg("lblOther"), stats.otherTypes, accent(100, 116, 139)));
+            if (summary.otherTypes() > 0) {
+                rows.add(new TypeRow(msg("lblOther"), summary.otherTypes(), accent(100, 116, 139)));
             }
-            rows.add(new TypeRow(msg("lblLand"), stats.landCount, accent(180, 83, 9)));
+            rows.add(new TypeRow(msg("lblLand"), summary.typeCount(CoreType.Land), accent(180, 83, 9)));
             return rows;
         }
 
@@ -302,17 +346,18 @@ public class FDeckStatsView extends FScrollPane {
 
             float footerH = footerHeight();
             float rowH = Math.min(rowHeight(), (h - footerH) / rows.size());
-            float labelW = Utils.scale(92);
-            float valueW = Utils.scale(30);
-            float gap = Utils.scale(10);
-            float trackX = x + labelW + gap;
-            float trackW = w - labelW - valueW - 2 * gap;
-            float barH = Math.min(Utils.scale(14), rowH * 0.5f);
-
+            float valueW = 0;
             int max = 1;
             for (TypeRow row : rows) {
                 max = Math.max(max, row.count);
+                valueW = Math.max(valueW, valueFont.getBounds(row.value).width);
             }
+            valueW = Math.min(valueW + Utils.scale(2), w * 0.36f);
+            float labelW = Math.min(Utils.scale(92), w * 0.4f);
+            float gap = Math.min(Utils.scale(10), w * 0.04f);
+            float trackX = x + labelW + gap;
+            float trackW = w - labelW - valueW - 2 * gap;
+            float barH = Math.min(Utils.scale(14), rowH * 0.5f);
 
             float ry = y;
             for (TypeRow row : rows) {
@@ -323,11 +368,13 @@ public class FDeckStatsView extends FScrollPane {
                 if (fillW > 0) {
                     g.fillRoundRect(row.color, trackX, by, fillW, barH, barH / 2);
                 }
-                g.drawText(String.valueOf(row.count), valueFont, textMain(), trackX + trackW + gap, ry, valueW, rowH, false, Align.right, true);
+                g.drawText(row.value, valueFont, textMain(), trackX + trackW + gap, ry, valueW, rowH, false, Align.right, true);
                 ry += rowH;
             }
 
-            String footer = stats.landCount + " " + msg("lblLands").toLowerCase() + "     " + stats.nonLandCount + " " + msg("lblNonLand").toLowerCase();
+            int lands = stats.summary.typeCount(CoreType.Land);
+            int nonLands = stats.summary.totalCards() - lands;
+            String footer = lands + " " + msg("lblLands").toLowerCase() + "     " + nonLands + " " + msg("lblNonLand").toLowerCase();
             if (stats.pointsSummary != null) {
                 footer += "     " + stats.pointsSummary.replace("\n", "     ");
             }
