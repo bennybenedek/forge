@@ -108,7 +108,7 @@ public class ForgePreferences extends AbstractPreferences<ForgePreferences.FPref
         UI_TOKENS_IN_SEPARATE_ROW("false"),
         UI_SCALE_LARGER ("true"),
         UI_RENDER_BLACK_BORDERS ("true"),
-        UI_SHOW_TARGET_BOX ("false"),
+        UI_SHOW_TARGET_BOX ("true"),
         UI_SHOW_ACTIONABLE_HIGHLIGHTS ("true"),
         UI_SHOW_AUTOTAP_PREVIEW ("true"),
         UI_RECORD_REPLAYS ("false"),

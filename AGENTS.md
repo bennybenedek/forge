@@ -15,6 +15,7 @@ This repository is a Java 17+ multi-module Maven project (Forge / Rogue Commande
 ## High-priority operating rules
 
 - Do not compile or run builds/tests unless the user explicitly asks.
+- When preparing a PR with `rogue-pr`, run `mvn -U -B clean test` on the PR branch unless the user limits or declines verification.
 - Exception: when resolving merge conflicts in Java source files, run the narrowest compile-only verification needed for the affected module(s) after resolving the conflicts, unless the user explicitly says not to build. Do not stop at textual conflict resolution if compile errors are still possible from surrounding non-conflict changes.
 - Treat the root `pom.xml` `versionCode` as the player-facing release version. The only published baseline is the version pushed to `origin/rogueCommander`; commits or pushes on development branches, master, or other branches do not establish a new baseline.
 - Before changing `versionCode`, verify the latest pushed `origin/rogueCommander` version and compare it with the current working-tree version, including any committed but unpublished bump. If player-facing changes are pending and the versions match, increment the revision component once unless a larger bump is requested. If the current version is already higher, keep it for all further changes intended for that release, including local commits, development-branch pushes, and merges. A clean working tree does not justify another bump. Once that version is pushed to `rogueCommander`, subsequent player-facing changes require the next bump.

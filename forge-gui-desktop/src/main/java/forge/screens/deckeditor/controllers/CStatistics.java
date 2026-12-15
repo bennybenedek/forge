@@ -3,6 +3,7 @@ package forge.screens.deckeditor.controllers;
 import forge.card.CardRules;
 import forge.card.CardRulesPredicates;
 import forge.card.CardType;
+import forge.card.CardType.CoreType;
 import forge.card.ICardFace;
 import forge.card.ColorSet;
 import forge.card.MagicColor;
@@ -19,7 +20,6 @@ import forge.screens.deckeditor.CDeckEditorUI;
 import forge.screens.deckeditor.views.VStatistics;
 import forge.util.ItemPool;
 import forge.util.Localizer;
-import java.util.Map.Entry;
 import java.util.function.Predicate;
 import javax.swing.JLabel;
 
@@ -56,12 +56,11 @@ public enum CStatistics implements ICDoc {
 
     private void setLabelValue(final JLabel label, final ItemPool<PaperCard> deck, final Predicate<CardRules> predicate, final int total) {
         final int tmp = deck.countAll(PaperCardPredicates.fromRules(predicate));
-        label.setText(tmp + " (" + calculatePercentage(tmp, total) + "%)");
+        label.setText(DeckStatistics.formatCount(tmp, total));
     }
 
     private void setLabelValue(final JLabel label, final String str, final int value, final int total) {
-        String labelText = String.format("%s%d (%d%%)", str, value, calculatePercentage(value, total));
-        label.setText(labelText);
+        label.setText(str + DeckStatistics.formatCount(value, total));
     }
 
     //========== Other methods
@@ -74,22 +73,18 @@ public enum CStatistics implements ICDoc {
 
         final ItemPool<PaperCard> deck = ItemPool.createFrom(ed.getDeckManager().getPool(), PaperCard.class);
 
-        int total = deck.countAll();
-        final int landCount = deck.countAll(PaperCardPredicates.fromRules(CStatistics::isOrHasLandFace));
-        int totalWithoutLands = total - landCount;
+        final Deck wholeDeck = ed.getHumanDeck();
+        final DeckStatistics.Summary summary = DeckStatistics.calculateSummary(deck, wholeDeck == null ? null : wholeDeck.getMain());
+        final int total = summary.totalCards();
         final int[] shardCount = calculateShards(deck);
 
-        // Hack-ish: avoid /0 cases, but still populate labels :)
-        if (total == 0) { total = 1; }
-        if (totalWithoutLands == 0) { totalWithoutLands = 1; }
-
-        setLabelValue(VStatistics.SINGLETON_INSTANCE.getLblCreature(), deck, CardRulesPredicates.IS_CREATURE, total);
-        setLabelValue(VStatistics.SINGLETON_INSTANCE.getLblLand(), deck, CardRulesPredicates.IS_LAND, total);
-        setLabelValue(VStatistics.SINGLETON_INSTANCE.getLblEnchantment(), deck, CardRulesPredicates.IS_ENCHANTMENT, total);
-        setLabelValue(VStatistics.SINGLETON_INSTANCE.getLblArtifact(), deck, CardRulesPredicates.IS_ARTIFACT, total);
-        setLabelValue(VStatistics.SINGLETON_INSTANCE.getLblInstant(), deck, CardRulesPredicates.IS_INSTANT, total);
-        setLabelValue(VStatistics.SINGLETON_INSTANCE.getLblSorcery(), deck, CardRulesPredicates.IS_SORCERY, total);
-        setLabelValue(VStatistics.SINGLETON_INSTANCE.getLblPlaneswalker(), deck, CardRulesPredicates.IS_PLANESWALKER, total);
+        setLabelValue(VStatistics.SINGLETON_INSTANCE.getLblCreature(), "", summary.typeCount(CoreType.Creature), total);
+        setLabelValue(VStatistics.SINGLETON_INSTANCE.getLblLand(), "", summary.typeCount(CoreType.Land), total);
+        setLabelValue(VStatistics.SINGLETON_INSTANCE.getLblEnchantment(), "", summary.typeCount(CoreType.Enchantment), total);
+        setLabelValue(VStatistics.SINGLETON_INSTANCE.getLblArtifact(), "", summary.typeCount(CoreType.Artifact), total);
+        setLabelValue(VStatistics.SINGLETON_INSTANCE.getLblInstant(), "", summary.typeCount(CoreType.Instant), total);
+        setLabelValue(VStatistics.SINGLETON_INSTANCE.getLblSorcery(), "", summary.typeCount(CoreType.Sorcery), total);
+        setLabelValue(VStatistics.SINGLETON_INSTANCE.getLblPlaneswalker(), "", summary.typeCount(CoreType.Planeswalker), total);
 
         setLabelValue(VStatistics.SINGLETON_INSTANCE.getLblMulti(), deck, CardRulesPredicates.IS_MULTICOLOR, total);
         setLabelValue(VStatistics.SINGLETON_INSTANCE.getLblColorless(), deck, CardRulesPredicates.IS_COLORLESS, total);
@@ -117,18 +112,15 @@ public enum CStatistics implements ICDoc {
 
         ColorSet deckColors = ColorSet.fromMask(0);
         GameType gameType = ed.getGameType();
-        if (gameType != null && gameType.getDeckFormat().hasCommander()) {
-            Deck humanDeck = ed.getHumanDeck();
-            if (humanDeck != null) {
-                byte cmdCI = 0;
-                for (PaperCard commander : humanDeck.getCommanders()) {
-                    cmdCI |= commander.getRules().getColorIdentity().getColor();
-                }
-                deckColors = ColorSet.fromMask(cmdCI);
+        if (gameType != null && gameType.getDeckFormat().hasCommander() && wholeDeck != null) {
+            byte cmdCI = 0;
+            for (PaperCard commander : wholeDeck.getCommanders()) {
+                cmdCI |= commander.getRules().getColorIdentity().getColor();
             }
+            deckColors = ColorSet.fromMask(cmdCI);
         }
         final int[] landMana = calculateLandManaProduction(deck, deckColors);
-        int totalLandMana = landCount > 0 ? landCount : 1;
+        final int totalLandMana = Math.max(1, summary.landCount());
         setLabelValue(VStatistics.SINGLETON_INSTANCE.getLblWhiteLand(), "Lands:", landMana[0], totalLandMana);
         setLabelValue(VStatistics.SINGLETON_INSTANCE.getLblBlueLand(), "Lands:", landMana[1], totalLandMana);
         setLabelValue(VStatistics.SINGLETON_INSTANCE.getLblBlackLand(), "Lands:", landMana[2], totalLandMana);
@@ -136,53 +128,20 @@ public enum CStatistics implements ICDoc {
         setLabelValue(VStatistics.SINGLETON_INSTANCE.getLblGreenLand(), "Lands:", landMana[4], totalLandMana);
         setLabelValue(VStatistics.SINGLETON_INSTANCE.getLblColorlessLand(), "Lands:", landMana[5], totalLandMana);
 
-        int tmc = 0;
-        for (final Entry<PaperCard, Integer> e : deck) {
-            tmc += e.getKey().getRules().getManaCost().getCMC() * e.getValue();
-        }
-        final double amc = Math.round((double) tmc / (double) total * 100) / 100.0d;
-        final double amcNoLands = Math.round((double) tmc / (double) totalWithoutLands * 100) / 100.0d;
-
-        final double expectedLands = expectedLandsInOpeningHand(deck.countAll(), landCount);
-
         VStatistics.SINGLETON_INSTANCE.getLblTotal().setText(
-                String.format("%s: %d", Localizer.getInstance().getMessage("lblTotalCards").toUpperCase(), deck.countAll()));
+                String.format("%s: %d", Localizer.getInstance().getMessage("lblTotalCards").toUpperCase(), summary.totalCards()));
         VStatistics.SINGLETON_INSTANCE.getLblTMC().setText(
-                String.format("%s: %d", Localizer.getInstance().getMessage("lblTotalManaCost").toUpperCase(), tmc));
+                String.format("%s: %d", Localizer.getInstance().getMessage("lblTotalManaCost").toUpperCase(), summary.totalManaCost()));
         VStatistics.SINGLETON_INSTANCE.getLblAMC().setText(String.format("%s: %.2f",
-                Localizer.getInstance().getMessage("lblAverageManaCost").toUpperCase(), amc));
+                Localizer.getInstance().getMessage("lblAverageManaCost").toUpperCase(), summary.averageManaCost()));
         VStatistics.SINGLETON_INSTANCE.getLblAMCWithoutLands().setText(String.format("%s: %.2f",
-            Localizer.getInstance().getMessage("lblAverageManaCostWithoutLands").toUpperCase(), amcNoLands));
+            Localizer.getInstance().getMessage("lblAverageManaCostWithoutLands").toUpperCase(), summary.averageManaCostWithoutLands()));
         VStatistics.SINGLETON_INSTANCE.getLblExpectedLands().setText(String.format("%s: %.2f",
-            Localizer.getInstance().getMessage("lblExpectedLands").toUpperCase(), expectedLands));
-        final DeckController<TModel> controller = ed.getDeckController();
-        final DeckBase model = controller == null ? null : controller.getModel();
-        final Deck wholeDeck = model == null ? null : model.getHumanDeck();
+            Localizer.getInstance().getMessage("lblExpectedLands").toUpperCase(), summary.expectedLands()));
         final String points = gameType == GameType.RogueCommander || wholeDeck == null
                 ? null : DeckStatistics.pointsSummary(wholeDeck);
         VStatistics.SINGLETON_INSTANCE.getLblPoints().setText(points == null ? "" : points.toUpperCase());
         VStatistics.SINGLETON_INSTANCE.getLblPoints().setVisible(points != null);
-    }
-
-    /**
-     * Calculate the expected number of lands in a 7-card opening hand.
-     */
-    public static double expectedLandsInOpeningHand(int deckSize, int landCount) {
-        if (deckSize == 0) return 0.0;
-        int openingHandSize = 7;
-        double expected = openingHandSize * ((double) landCount / deckSize);
-        return Math.round(expected * 100.0) / 100.0;
-    }
-
-    /**
-     * Divides X by Y, multiplies by 100, rounds, returns.
-     *
-     * @param x0 &emsp; Numerator (int)
-     * @param y0 &emsp; Denominator (int)
-     * @return rounded result (int)
-     */
-    public static int calculatePercentage(final int x0, final int y0) {
-        return (int) Math.round((double) (x0 * 100) / (double) y0);
     }
 
     public static int[] calculateShards(final ItemPool<PaperCard> deck) {
@@ -204,16 +163,11 @@ public enum CStatistics implements ICDoc {
         return total;
     }
 
-    private static boolean isOrHasLandFace(final CardRules rules) {
-        if (rules.getType().isLand()) return true;
-        return rules.getOtherPart() != null && rules.getOtherPart().getType().isLand();
-    }
-
     public static int[] calculateLandManaProduction(final ItemPool<PaperCard> deck, final ColorSet deckColors) {
         final int[] counts = new int[6]; // WUBRGC order
         for (final PaperCard c : deck.toFlatList()) {
             CardRules rules = c.getRules();
-            if (!isOrHasLandFace(rules)) {
+            if (!DeckStatistics.isOrHasLandFace(rules)) {
                 continue;
             }
             boolean[] produces = getLandManaColors(rules, deckColors);
