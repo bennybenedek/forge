@@ -35,6 +35,7 @@ import forge.card.CardDb;
 import forge.card.CardImageRenderer;
 import forge.error.ExceptionHandler;
 import forge.gamemodes.limited.BoosterDraft;
+import forge.gamemodes.rogue.RoguePreferences;
 import forge.gui.FThreads;
 import forge.gui.GuiBase;
 import forge.gui.download.CdnUuidCache;
@@ -193,6 +194,8 @@ public class Forge implements ApplicationListener {
         GuiBase.setIsAndroid(Gdx.app.getType() == Application.ApplicationType.Android);
 
         ((GuiMobile) GuiBase.getInterface()).captureGlThread();
+
+        RoguePreferences.enforceDefaults();
 
         if (!GuiBase.isAndroid() || (androidVersion > 25 && totalDeviceRAM > 3400)) {
             allowCardBG = true;
