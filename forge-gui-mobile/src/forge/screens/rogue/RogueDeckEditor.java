@@ -74,18 +74,20 @@ public class RogueDeckEditor extends FDeckEditor {
     }
 
     private final class RogueHeader extends DeckHeader {
-        private final FLabel credits = add(new FLabel.Builder().icon(FSkinImage.CARD_IMAGE).font(FSkinFont.get(16)).build());
+        private final FLabel credits = add(new FLabel.Builder().icon(FSkinImage.CARD_IMAGE).font(FSkinFont.get(14)).build());
         private final FLabel undo = add(new FLabel.ButtonBuilder().text(Localizer.getInstance().getMessage("lblUndo"))
             .font(FSkinFont.get(14)).command(e -> undoLast()).build());
 
+        private RogueHeader() {
+            btnMoreOptions.setVisible(false);
+        }
+
         @Override
         protected List<FDisplayObject> layoutHeaderElements(float height, float availableWidth) {
-            List<FDisplayObject> out = super.layoutHeaderElements(height, availableWidth);
-            undo.setSize(height * 2, height);
-            out.add(undo);
-            credits.setSize(height * 1.6f, height);
-            out.add(credits);
-            return out;
+            undo.setSize(Math.min(height * 2, availableWidth / 4), height);
+            float creditsWidth = credits.getFont().getBounds(credits.getText()).width + height;
+            credits.setSize(Math.min(creditsWidth, (availableWidth - undo.getWidth()) / 2), height);
+            return List.of(undo, credits);
         }
     }
 
@@ -132,7 +134,7 @@ public class RogueDeckEditor extends FDeckEditor {
 
     private void refreshHeader() {
         RogueHeader header = (RogueHeader) deckHeader;
-        header.credits.setText(String.valueOf(run.getRemovalCredits()));
+        header.credits.setText(Localizer.getInstance().getMessage("lblRogueRemovals") + ": " + run.getRemovalCredits());
         header.undo.setEnabled(edits.canUndo());
         header.revalidate();
     }
@@ -162,7 +164,7 @@ public class RogueDeckEditor extends FDeckEditor {
         refreshHeader();
     }
 
-    /** Only the run's own basic lands can be added, from their page. */
+    /** The generic land picker would allow prints outside the run's catalog. */
     @Override
     protected boolean allowAddBasic() {
         return false;
@@ -186,6 +188,12 @@ public class RogueDeckEditor extends FDeckEditor {
         }
 
         @Override
+        public void refresh() {
+            cardManager.setWantUnique(false);
+            super.refresh();
+        }
+
+        @Override
         public void moveCard(PaperCard card, CardManagerPage destination, int qty) {
             super.moveCard(card, destination, qty);
             holder.editor.edits.added(List.of(new AbstractMap.SimpleImmutableEntry<>(card, qty)));
@@ -200,7 +208,8 @@ public class RogueDeckEditor extends FDeckEditor {
         }
 
         @Override
-        protected void addCommanderItems(FDropDownMenu menu, PaperCard card) {
+        protected void buildMenu(FDropDownMenu menu, PaperCard card) {
+            addMoveCardMenuItem(menu, card, this, holder.editor.getMainDeckPage());
         }
     }
 
@@ -248,9 +257,13 @@ public class RogueDeckEditor extends FDeckEditor {
             editor.refreshHeader();
         }
 
-        /** The run's commander cannot be changed. */
         @Override
-        protected void addCommanderItems(FDropDownMenu menu, PaperCard card) {
+        protected void buildMenu(FDropDownMenu menu, PaperCard card) {
+            CardManagerPage lands = getCardSourcePage();
+            if (card.getRules().getType().isBasicLand()) {
+                addMoveCardMenuItem(menu, card, lands, this);
+            }
+            addMoveCardMenuItem(menu, card, this, lands);
         }
     }
 
