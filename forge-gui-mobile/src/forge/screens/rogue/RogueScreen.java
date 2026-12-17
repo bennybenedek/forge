@@ -316,7 +316,7 @@ public abstract class RogueScreen extends FScreen {
         float u = RogueLook.unit();
         if (Forge.isLandscapeMode() && !stackButtonsInLandscape()) {
             if (menuButton != null) {
-                menuButton.setVisible(true);
+                menuButton.setVisible(!menuItems().isEmpty());
                 runBar.setVisible(false);
             }
             if (layoutSideways(width, height, menuButton, runBar)) {
@@ -324,7 +324,7 @@ public abstract class RogueScreen extends FScreen {
                 return;
             }
             List<RogueButton> row = new ArrayList<>();
-            if (menuButton != null) {
+            if (menuButton != null && menuButton.isVisible()) {
                 row.add(menuButton);
             }
             row.addAll(wideRow());

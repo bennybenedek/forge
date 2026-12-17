@@ -33,7 +33,12 @@ import forge.item.PaperCard;
 import forge.localinstance.properties.ForgePreferences;
 import forge.localinstance.properties.ForgePreferences.FPref;
 import forge.model.FModel;
+import forge.screens.FScreen;
 import forge.screens.match.MatchController;
+import forge.screens.rogue.RogueDeckEditor;
+import forge.screens.rogue.RogueScreen;
+import forge.sound.SoundEffectType;
+import forge.sound.SoundSystem;
 import forge.toolbox.FCardPanel;
 import forge.toolbox.FDialog;
 import forge.toolbox.FOverlay;
@@ -451,6 +456,10 @@ public class CardZoom extends FOverlay {
                 show(currentCard.getBackup());
                 return;
             }
+        }
+        FScreen screen = Forge.getCurrentScreen();
+        if (screen instanceof RogueScreen || screen instanceof RogueDeckEditor) {
+            SoundSystem.instance.play(SoundEffectType.FlipCard, SoundEffectType.FlipCard.isSynced());
         }
         startFlip(() -> {
             if (!showBackSide)

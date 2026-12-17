@@ -20,6 +20,9 @@ import forge.gamemodes.rogue.flow.RogueDecisions.SanctumOffer;
 import forge.gamemodes.rogue.flow.RogueDecisions.SanctumOption;
 import forge.gamemodes.rogue.npc.NPC;
 import forge.gamemodes.rogue.npc.NPCContext;
+import forge.gui.FThreads;
+import forge.sound.SoundEffectType;
+import forge.sound.SoundSystem;
 import forge.util.Localizer;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -56,6 +59,10 @@ final class RogueNodeQuestions {
         return run == null ? null : () -> run;
     }
 
+    private static void playSound(SoundEffectType sound) {
+        SoundSystem.instance.play(sound, sound.isSynced());
+    }
+
     static Pick<RogueEvent.EventChoice> event(RogueEvent event, RogueRun run, ChoiceRerollContext rerolls) {
         return RogueQuestion.ask(q -> {
             List<RogueChoiceList.Choice> choices = new ArrayList<>();
@@ -69,7 +76,11 @@ final class RogueNodeQuestions {
             if (rerolls.remainingRerolls > 0) {
                 buttons.add(reroll(rerolls.remainingRerolls, () -> q.answer(new Pick<>(true, null))));
             }
-            RogueChoiceList list = new RogueChoiceList(choices, 0, i -> q.answer(new Pick<>(false, event.getChoices().get(i))));
+            RogueChoiceList list = new RogueChoiceList(choices, 0, i -> {
+                playSound(SoundEffectType.Token);
+                q.answer(new Pick<>(false, event.getChoices().get(i)));
+            });
+            playSound(SoundEffectType.RogueEventOpen);
             return new RogueSceneScreen(runOf(run), "title_bg", event.getDisplayName(), event.getRawDescription(),
                 RogueSceneScreen.building(240, 272, 16), list, buttons);
         });
@@ -77,6 +88,14 @@ final class RogueNodeQuestions {
 
     /** A story is a context with no choices; its pages are shown one by one. */
     static Pick<NPCEffect> boon(NPCContext context, ChoiceRerollContext rerolls, RogueRun run) {
+        SoundEffectType openingSound = switch (context.npc()) {
+            case GONTI -> SoundEffectType.RogueNpcGonti;
+            case HENZIE -> SoundEffectType.RogueNpcHenzie;
+            case NARSET -> SoundEffectType.RogueNpcNarset;
+            case TEFERI -> SoundEffectType.RogueNpcTeferi;
+            case TYVAR -> SoundEffectType.RogueNpcTyvar;
+        };
+        FThreads.invokeInEdtLater(() -> playSound(openingSound));
         List<String> pages = context.flavorTextChunks().isEmpty() ? List.of("") : context.flavorTextChunks();
         List<NPCContext.NPCChoice> choices = context.choices();
         for (int i = 0; i < pages.size(); i++) {
@@ -97,7 +116,10 @@ final class RogueNodeQuestions {
                     }
                     return new RogueSceneScreen(runOf(run), "tavern", context.displayName(), page,
                         RogueSceneScreen.face(context.avatarIndex()),
-                        new RogueChoiceList(list, 46, index -> q.answer(new Pick<>(false, choices.get(index).npcEffect()))), buttons);
+                        new RogueChoiceList(list, 46, index -> {
+                            playSound(SoundEffectType.Token);
+                            q.answer(new Pick<>(false, choices.get(index).npcEffect()));
+                        }), buttons);
                 });
             }
             int answer = RogueQuestion.ask(q -> {
@@ -126,8 +148,15 @@ final class RogueNodeQuestions {
                 buttons.add(reroll(rerolls.remainingRerolls, () -> q.answer(new Pick<>(true, null))));
             }
             buttons.add(new RogueButton(localizer.getMessage("lblRogueSkipLoot"), null, RogueButton.State.NORMAL,
-                () -> q.answer(new Pick<>(false, null))));
-            return new RogueChestScreen(runOf(run), title, loot, effect -> q.answer(new Pick<>(false, effect)), buttons);
+                () -> {
+                    playSound(SoundEffectType.Token);
+                    q.answer(new Pick<>(false, null));
+                }));
+            playSound(SoundEffectType.RogueChestOpen);
+            return new RogueChestScreen(runOf(run), title, loot, effect -> {
+                playSound(SoundEffectType.Token);
+                q.answer(new Pick<>(false, effect));
+            }, buttons);
         });
     }
 
@@ -143,10 +172,12 @@ final class RogueNodeQuestions {
             String title = localizer.getMessage("lblRogueSanctum");
             List<RogueButton> buttons = List.of(viewMap(title), viewDeck(run), new RogueButton(localizer.getMessage("lblSkip"), null,
                 RogueButton.State.NORMAL, () -> q.answer(new SanctumAnswer(RogueDecisions.SanctumAction.SKIP, null))));
+            playSound(SoundEffectType.RogueSanctumOpen);
             return new RogueSceneScreen(runOf(run), "tavern", title, localizer.getMessage("lblRogueChooseAction"),
                 RogueSceneScreen.building(160, 240, 32), new RogueChoiceList(choices, 46, i -> {
                     SanctumAnswer answer = options.get(i).answer();
                     if (offer.accepts(answer)) {
+                        playSound(SoundEffectType.Token);
                         q.answer(answer);
                     }
                 }), buttons);
@@ -244,6 +275,7 @@ final class RogueNodeQuestions {
             return;
         }
         progress.markTutorialSeen(tutorial);
+        FThreads.invokeInEdtLater(() -> playSound(SoundEffectType.RogueNpcTeferi));
         Localizer localizer = Localizer.getInstance();
         List<String> pages = tutorial.getMessageChunks();
         for (int i = 0; i < pages.size(); i++) {

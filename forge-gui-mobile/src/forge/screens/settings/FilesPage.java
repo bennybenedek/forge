@@ -143,13 +143,6 @@ public class FilesPage extends TabPage<SettingsScreen> {
 //                return new GuiDownloadSetPicturesLQ();
 //            }
 //        }, 2);
-        lstItems.addItem(new ContentDownloader(Forge.getLocalizer().getMessage("btnDownloadQuestImages"),
-                Forge.getLocalizer().getMessage("lblDownloadQuestImages")) {
-            @Override
-            protected GuiDownloadService createService() {
-                return new GuiDownloadQuestImages();
-            }
-        }, 2);
 //        lstItems.addItem(new ContentDownloader(Forge.getLocalizer().getMessage("btnDownloadAchievementImages"),
 //                Forge.getLocalizer().getMessage("lblDownloadAchievementImages")) {
 //            @Override
@@ -157,13 +150,6 @@ public class FilesPage extends TabPage<SettingsScreen> {
 //                return new GuiDownloadAchievementImages();
 //            }
 //        }, 2);
-        lstItems.addItem(new ContentDownloader(Forge.getLocalizer().getMessage("btnDownloadPrices"),
-                Forge.getLocalizer().getMessage("lblDownloadPrices")) {
-            @Override
-            protected GuiDownloadService createService() {
-                return new GuiDownloadPrices();
-            }
-        }, 2);
         lstItems.addItem(new ContentDownloader(Forge.getLocalizer().getMessage("btnDownloadSkins"),
                 Forge.getLocalizer().getMessage("lblDownloadSkins")) {
             @Override
@@ -214,20 +200,11 @@ public class FilesPage extends TabPage<SettingsScreen> {
                 ForgeProfileProperties.setCardPicsDir(newDir);
             }
         };
-        final StorageOption decksOption = new StorageOption(Forge.getLocalizer().getMessage("lblDecksLocation"), ForgeProfileProperties.getDecksDir()) {
-            @Override
-            protected void onDirectoryChanged(String newDir) {
-                ForgeProfileProperties.setDecksDir(newDir);
-            }
-        };
         if (!GuiBase.isUsingAppDirectory()) {
             lstItems.addItem(new StorageOption(Forge.getLocalizer().getMessage("lblDataLocation"), ForgeProfileProperties.getUserDir()) {
                 @Override
                 protected void onDirectoryChanged(String newDir) {
                     ForgeProfileProperties.setUserDir(newDir);
-
-                    //ensure decks option is updated if needed
-                    decksOption.updateDir(ForgeProfileProperties.getDecksDir());
                 }
             }, 3);
             lstItems.addItem(new StorageOption(Forge.getLocalizer().getMessage("lblImageCacheLocation"), ForgeProfileProperties.getCacheDir()) {
@@ -240,7 +217,6 @@ public class FilesPage extends TabPage<SettingsScreen> {
                 }
             }, 3);
             lstItems.addItem(cardPicsOption, 2);
-            lstItems.addItem(decksOption, 2);
         }
     }
 

@@ -35,6 +35,7 @@ import forge.card.CardDb;
 import forge.card.CardImageRenderer;
 import forge.error.ExceptionHandler;
 import forge.gamemodes.limited.BoosterDraft;
+import forge.gamemodes.rogue.RoguePreferences;
 import forge.gui.FThreads;
 import forge.gui.GuiBase;
 import forge.gui.download.CdnUuidCache;
@@ -56,6 +57,7 @@ import forge.screens.match.MatchController;
 import forge.screens.match.MatchScreen;
 import forge.screens.settings.CardImageBrowserScreen;
 import forge.sound.MusicPlaylist;
+import forge.sound.SoundEffectType;
 import forge.sound.SoundSystem;
 import forge.toolbox.*;
 import forge.util.*;
@@ -194,6 +196,8 @@ public class Forge implements ApplicationListener {
 
         ((GuiMobile) GuiBase.getInterface()).captureGlThread();
 
+        RoguePreferences.enforceDefaults();
+
         if (!GuiBase.isAndroid() || (androidVersion > 25 && totalDeviceRAM > 3400)) {
             allowCardBG = true;
         }
@@ -270,6 +274,15 @@ public class Forge implements ApplicationListener {
                 ImageKeys.setIsLibGDXPort(GuiBase.getInterface().isLibgdxPort());
                 FModel.progressCeiling = 850; //the card databases fill the bar to 85%, the steps below take it from there
                 FModel.initialize(getSplashScreen().getProgressBar(), null);
+
+                if (GuiBase.isAndroid() && getForgePreferences().getPrefInt(FPref.UI_VOL_SOUNDS) > 0) {
+                    // Give Android time to decode the clips while the remaining startup work runs.
+                    for (SoundEffectType effect : SoundEffectType.values()) {
+                        if (!effect.getResourceFileName().isEmpty()) {
+                            SoundSystem.instance.hasResource(effect);
+                        }
+                    }
+                }
 
                 splashStep(getLocalizer().getMessage("lblLoadingFonts"), 850);
                 FSkinFont.preloadAll(locale);

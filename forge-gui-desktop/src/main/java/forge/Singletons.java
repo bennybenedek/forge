@@ -18,6 +18,7 @@
 package forge;
 
 import forge.control.FControl;
+import forge.gamemodes.rogue.RoguePreferences;
 import forge.gui.FThreads;
 import forge.gui.GuiBase;
 import forge.model.FModel;
@@ -47,6 +48,8 @@ public final class Singletons {
             }
             initialized = true;
         }
+
+        RoguePreferences.enforceDefaults();
 
         if (withUi) {
             view = FView.SINGLETON_INSTANCE;

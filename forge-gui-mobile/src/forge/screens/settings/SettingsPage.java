@@ -4,10 +4,7 @@ import com.badlogic.gdx.utils.Align;
 import com.google.common.collect.Lists;
 import forge.Forge;
 import forge.Graphics;
-import forge.MulliganDefs;
-import forge.StaticData;
 import forge.adventure.util.WindowMode;
-import forge.ai.AiProfileUtil;
 import forge.assets.*;
 import forge.game.GameLogEntryType;
 import forge.game.GameLogVerbosity;
@@ -60,13 +57,11 @@ public class SettingsPage extends TabPage<SettingsScreen> {
 
         lstSettings.addGroup(Forge.getLocalizer().getMessage("lblGeneralSettings"));
         lstSettings.addGroup(Forge.getLocalizer().getMessage("lblGameplayOptions"));
-        lstSettings.addGroup(Forge.getLocalizer().getMessage("RandomDeckGeneration"));
         lstSettings.addGroup(Forge.getLocalizer().getMessage("AdvancedSettings"));
         lstSettings.addGroup(Forge.getLocalizer().getMessage("GraphicOptions"));
         lstSettings.addGroup(Forge.getLocalizer().getMessage("lblCardOverlays"));
         lstSettings.addGroup(Forge.getLocalizer().getMessage("lblVibrationOptions"));
         lstSettings.addGroup(Forge.getLocalizer().getMessage("SoundOptions"));
-        lstSettings.addGroup(Forge.getLocalizer().getMessage("ServerPreferences"));
 
         // GENERAL SETTINGS TAB
         lstSettings.addItem(new CustomSelectSetting(FPref.UI_LANGUAGE, Forge.getLocalizer().getMessage("cbpSelectLanguage"),
@@ -195,66 +190,18 @@ public class SettingsPage extends TabPage<SettingsScreen> {
             Forge.getLocalizer().getMessage("nlAutomaticBugReports")), 0);
 
         // GAMEPLAY OPTIONS TAB
-        lstSettings.addItem(new CustomSelectSetting(FPref.MULLIGAN_RULE,
-            Forge.getLocalizer().getMessage("cbpMulliganRule"),
-            Forge.getLocalizer().getMessage("nlpMulliganRule"),
-            MulliganDefs.getMulliganRuleNames()) {
-                @Override
-                public void valueChanged(String newValue) {
-                    super.valueChanged(newValue);
-                    StaticData.instance().setMulliganRule(MulliganDefs.GetRuleByName(FModel.getPreferences().getPref(FPref.MULLIGAN_RULE)));
-                }
-            }, 1);
-        lstSettings.addItem(new CustomSelectSetting(FPref.UI_CURRENT_AI_PROFILE,
-            Forge.getLocalizer().getMessage("cbpAiProfiles"),
-            Forge.getLocalizer().getMessage("nlpAiProfiles"),
-            AiProfileUtil.getProfilesArray()), 1);
-        lstSettings.addItem(new BooleanSetting(FPref.UI_ANTE,
-            Forge.getLocalizer().getMessage("cbAnte"),
-            Forge.getLocalizer().getMessage("nlAnte")), 1);
-        lstSettings.addItem(new BooleanSetting(FPref.UI_ANTE_MATCH_RARITY,
-            Forge.getLocalizer().getMessage("cbAnteMatchRarity"),
-            Forge.getLocalizer().getMessage("nlAnteMatchRarity")), 1);
-        lstSettings.addItem(new BooleanSetting(FPref.UI_ANTE_INCLUDE_BASIC_LANDS,
-            Forge.getLocalizer().getMessage("cbAnteIncludeBasicLands"),
-            Forge.getLocalizer().getMessage("nlAnteIncludeBasicLands")), 1);
         lstSettings.addItem(new BooleanSetting(FPref.UI_RECORD_REPLAYS,
             "Record replays",
             "Save each game you play so it can be watched again later. Only the last 20 are kept."), 1);
-        lstSettings.addItem(new BooleanSetting(FPref.MATCH_HOT_SEAT_MODE,
-            Forge.getLocalizer().getMessage("lblHotSeatMode"),
-            Forge.getLocalizer().getMessage("nlHotSeatMode")), 1);
-        lstSettings.addItem(new BooleanSetting(FPref.UI_ENABLE_AI_CHEATS,
-            Forge.getLocalizer().getMessage("cbEnableAICheats"),
-            Forge.getLocalizer().getMessage("nlEnableAICheats")), 1);
         lstSettings.addItem(new BooleanSetting(FPref.MATCH_AI_FLAT_MONTE_CARLO,
             Forge.getLocalizer().getMessage("cbAiFlatMonteCarlo"),
             Forge.getLocalizer().getMessage("nlAiFlatMonteCarlo")), 1);
-        lstSettings.addItem(new BooleanSetting(FPref.LEGACY_MANABURN,
-            Forge.getLocalizer().getMessage("cbManaBurn"),
-            Forge.getLocalizer().getMessage("nlManaBurn")), 1);
-        lstSettings.addItem(new BooleanSetting(FPref.LEGACY_ORDER_COMBATANTS,
-            Forge.getLocalizer().getMessage("cbOrderCombatants"),
-            Forge.getLocalizer().getMessage("nlOrderCombatants")), 1);
         lstSettings.addItem(new BooleanSetting(FPref.UI_MANA_LOST_PROMPT,
             Forge.getLocalizer().getMessage("cbManaLostPrompt"),
             Forge.getLocalizer().getMessage("nlManaLostPrompt")), 1);
-        lstSettings.addItem(new BooleanSetting(FPref.ENFORCE_DECK_LEGALITY,
-            Forge.getLocalizer().getMessage("cbEnforceDeckLegality"),
-            Forge.getLocalizer().getMessage("nlEnforceDeckLegality")), 1);
         lstSettings.addItem(new BooleanSetting(FPref.PERFORMANCE_MODE,
             Forge.getLocalizer().getMessage("cbPerformanceMode"),
             Forge.getLocalizer().getMessage("nlPerformanceMode")), 1);
-        lstSettings.addItem(new CustomSelectSetting(FPref.MATCH_AI_SIDEBOARDING_MODE,
-            Forge.getLocalizer().getMessage("cbpAiSideboardingMode"),
-            Forge.getLocalizer().getMessage("nlpAiSideboardingMode"),
-            Lists.newArrayList("Off", "AI", "Human For AI")) {
-                @Override
-                public void valueChanged(String newValue) {
-                    super.valueChanged(newValue);
-                    AiProfileUtil.setAiSideboardingMode(AiProfileUtil.AISideboardingMode.normalizedValueOf(newValue));
-                }
-            }, 1);
         /*lstSettings.addItem(new BooleanSetting(FPref.MATCH_EXPERIMENTAL_RESTORE,
             Forge.getLocalizer().getMessage("cbExperimentalRestore"),
             Forge.getLocalizer().getMessage("nlExperimentalRestore")), 1);*/
@@ -264,9 +211,6 @@ public class SettingsPage extends TabPage<SettingsScreen> {
         lstSettings.addItem(new BooleanSetting(FPref.UI_ORDER_HAND,
             Forge.getLocalizer().getMessage("cbOrderHand"),
             Forge.getLocalizer().getMessage("nlOrderHand")), 1);
-        lstSettings.addItem(new BooleanSetting(FPref.FILTERED_HANDS,
-            Forge.getLocalizer().getMessage("cbFilteredHands"),
-            Forge.getLocalizer().getMessage("nlFilteredHands")), 1);
         lstSettings.addItem(new BooleanSetting(FPref.UI_CLONE_MODE_SOURCE,
             Forge.getLocalizer().getMessage("cbCloneImgSource"),
             Forge.getLocalizer().getMessage("nlCloneImgSource")), 1);
@@ -462,16 +406,6 @@ public class SettingsPage extends TabPage<SettingsScreen> {
         lstSettings.addItem(new BooleanSetting(FPref.UI_STACK_CREATURES,
             Forge.getLocalizer().getMessage("cbStackCreatures"),
             Forge.getLocalizer().getMessage("nlStackCreatures")), 1);
-        lstSettings.addItem(new BooleanSetting(FPref.UI_AUTO_AIDECK_SELECTION,
-            Forge.getLocalizer().getMessage("lblAutoAIDeck"),
-            Forge.getLocalizer().getMessage("nlAutoAIDeck")) {
-                @Override
-                public void select() {
-                    super.select();
-                    //update
-                    Forge.autoAIDeckSelection = FModel.getPreferences().getPrefBoolean(FPref.UI_AUTO_AIDECK_SELECTION);
-                }
-            }, 1);
         // Preffered Prompt button
         lstSettings.addItem(new BooleanSetting(FPref.UI_REVERSE_PROMPT_BUTTON,
             Forge.getLocalizer().getMessage("lblReversePromptButton"),
@@ -484,20 +418,6 @@ public class SettingsPage extends TabPage<SettingsScreen> {
                 }
             }, 1);
 
-        // RANDOM DECK GENERATION TAB
-        lstSettings.addItem(new BooleanSetting(FPref.DECKGEN_NOSMALL,
-            Forge.getLocalizer().getMessage("cbRemoveSmall"),
-            Forge.getLocalizer().getMessage("nlRemoveSmall")), 2);
-        lstSettings.addItem(new BooleanSetting(FPref.DECKGEN_CARDBASED,
-            Forge.getLocalizer().getMessage("cbCardBased"),
-            Forge.getLocalizer().getMessage("nlCardBased")), 2);
-        lstSettings.addItem(new BooleanSetting(FPref.DECKGEN_SINGLETONS,
-            Forge.getLocalizer().getMessage("cbSingletons"),
-            Forge.getLocalizer().getMessage("nlSingletons")), 2);
-        lstSettings.addItem(new BooleanSetting(FPref.DECKGEN_ARTIFACTS,
-            Forge.getLocalizer().getMessage("cbRemoveArtifacts"),
-            Forge.getLocalizer().getMessage("nlRemoveArtifacts")), 2);
-
         // ADVANCED SETTINGS TAB
         lstSettings.addItem(new BooleanSetting(FPref.DEV_MODE_ENABLED,
             Forge.getLocalizer().getMessage("cbDevMode"),
@@ -507,12 +427,13 @@ public class SettingsPage extends TabPage<SettingsScreen> {
                     super.select();
                     //update DEV_MODE flag when preference changes
                     ForgePreferences.DEV_MODE = FModel.getPreferences().getPrefBoolean(FPref.DEV_MODE_ENABLED);
+                    applySearch();
                 }
-            }, 3);
+            }, 2);
         lstSettings.addItem(new CustomSelectSetting(FPref.DEV_LOG_ENTRY_TYPE,
             Forge.getLocalizer().getMessage("cbpGameLogEntryType"),
             Forge.getLocalizer().getMessage("nlGameLogEntryType"),
-            GameLogVerbosity.class), 3);
+            GameLogVerbosity.class), 2);
         lstSettings.addItem(new Setting(FPref.DEV_LOG_ENTRY_TYPE,
             Forge.getLocalizer().getMessage("lblCustomLogSettings"),
             Forge.getLocalizer().getMessage("lblLogVerbosityCustom")) {
@@ -537,52 +458,10 @@ public class SettingsPage extends TabPage<SettingsScreen> {
                         : "N/A";
                     g.drawText(display, font, color, x, y, w, h, false, Align.right, false);
                 }
-            }, 3);
+            }, 2);
         /*lstSettings.addItem(new BooleanSetting(FPref.LOAD_CARD_SCRIPTS_LAZILY,
             Forge.getLocalizer().getMessage("cbLoadCardsLazily"),
-            Forge.getLocalizer().getMessage("nlLoadCardsLazily")), 3);*/ //
-        lstSettings.addItem(new BooleanSetting(FPref.LOAD_ARCHIVED_FORMATS,
-            Forge.getLocalizer().getMessage("cbLoadArchivedFormats"),
-            Forge.getLocalizer().getMessage("nlLoadArchivedFormats")), 3);
-        lstSettings.addItem(new BooleanSetting(FPref.PRELOAD_CUSTOM_DRAFTS,
-            Forge.getLocalizer().getMessage("cbPreloadCustomDrafts"),
-            Forge.getLocalizer().getMessage("nlPreloadCustomDrafts")), 3);
-        lstSettings.addItem(new BooleanSetting(FPref.UI_LOAD_UNKNOWN_CARDS,
-            Forge.getLocalizer().getMessage("lblEnableUnknownCards"),
-            Forge.getLocalizer().getMessage("nlEnableUnknownCards")) {
-                @Override
-                public void select() {
-                    super.select();
-                        FOptionPane.showConfirmDialog(
-                            Forge.getLocalizer().getMessage("lblRestartForgeDescription"),
-                            Forge.getLocalizer().getMessage("lblRestartForge"),
-                            Forge.getLocalizer().getMessage("lblRestart"),
-                            Forge.getLocalizer().getMessage("lblLater"), result -> {
-                                if (result) {
-                                    Forge.restart(true);
-                                }
-                            }
-                        );
-                }
-            }, 3);
-        lstSettings.addItem(new BooleanSetting(FPref.ALLOW_CUSTOM_CARDS_IN_DECKS_CONFORMANCE,
-            Forge.getLocalizer().getMessage("lblAllowCustomCardsInDecks"),
-            Forge.getLocalizer().getMessage("nlAllowCustomCardsInDecks")) {
-                @Override
-                public void select() {
-                    super.select();
-                    FOptionPane.showConfirmDialog(
-                        Forge.getLocalizer().getMessage("lblRestartForgeDescription"),
-                        Forge.getLocalizer().getMessage("lblRestartForge"),
-                        Forge.getLocalizer().getMessage("lblRestart"),
-                        Forge.getLocalizer().getMessage("lblLater"), result -> {
-                            if (result) {
-                                Forge.restart(true);
-                            }
-                        }
-                    );
-               }
-            }, 3);
+            Forge.getLocalizer().getMessage("nlLoadCardsLazily")), 2);*/ //
         lstSettings.addItem(new BooleanSetting(FPref.UI_ENABLE_DISPOSE_TEXTURES,
             Forge.getLocalizer().getMessage("lblDisposeTextures"),
             Forge.getLocalizer().getMessage("nlDisposeTextures")) {
@@ -591,7 +470,7 @@ public class SettingsPage extends TabPage<SettingsScreen> {
                         super.select();
                         Forge.disposeTextures = FModel.getPreferences().getPrefBoolean(FPref.UI_ENABLE_DISPOSE_TEXTURES);
                     }
-                }, 3);
+                }, 2);
         if (GuiBase.isAndroid()) { //this option does nothing except on Android
             lstSettings.addItem(new BooleanSetting(FPref.UI_AUTO_CACHE_SIZE,
                 Forge.getLocalizer().getMessage("lblAutoCacheSize"),
@@ -610,7 +489,7 @@ public class SettingsPage extends TabPage<SettingsScreen> {
                             }
                         );
                     }
-                }, 3);
+                }, 2);
         }
 
         // GRAPHICS OPTIONS TAB
@@ -622,10 +501,10 @@ public class SettingsPage extends TabPage<SettingsScreen> {
                     super.select();
                     ImageCache.getInstance().disposeTextures();
                 }
-            }, 4);
+            }, 3);
         lstSettings.addItem(new BooleanSetting(FPref.UI_ENABLE_ONLINE_IMAGE_FETCHER,
             Forge.getLocalizer().getMessage("cbImageFetcher"),
-            Forge.getLocalizer().getMessage("nlImageFetcher")), 4);
+            Forge.getLocalizer().getMessage("nlImageFetcher")), 3);
         if (GuiBase.isAndroid()) {
             lstSettings.addItem(new BooleanSetting(FPref.UI_ANDROID_ORIGINAL_TEXTURE_QUALITY,
                 Forge.getLocalizer().getMessage("cbOriginalTextureQuality"),
@@ -636,7 +515,7 @@ public class SettingsPage extends TabPage<SettingsScreen> {
                         // Reload card textures using the newly selected decode settings.
                         ImageCache.getInstance().disposeTextures();
                     }
-                }, 4);
+                }, 3);
         }
         lstSettings.addItem(new BooleanSetting(FPref.UI_CACHE_CARD_FRAMES,
             Forge.getLocalizer().getMessage("cbCacheCardFrames"),
@@ -646,7 +525,7 @@ public class SettingsPage extends TabPage<SettingsScreen> {
                     super.select();
                     forge.card.CardImageRenderer.setFrameCacheEnabled(FModel.getPreferences().getPrefBoolean(FPref.UI_CACHE_CARD_FRAMES));
                 }
-            }, 4);
+            }, 3);
         final Map<String, String> cardLangMapping = ForgeConstants.getScryfallCardLanguageMapping();
         lstSettings.addItem(new CustomSelectSetting(FPref.UI_CARD_DOWNLOAD_LANG, "Card art language",
                 "Preferred language for downloaded card images",
@@ -656,7 +535,7 @@ public class SettingsPage extends TabPage<SettingsScreen> {
                 super.valueChanged(newValue);
                 applyPreferredLanguageAvailability();
             }
-        }, 4);
+        }, 3);
         lstSettings.addItem(new BooleanSetting(FPref.UI_PREFER_LANG_FOR_UNIQUE_CARDS,
                 "Prefer language for unique cards",
                 "When enabled, prioritizes cards available in the selected language for unique art") {
@@ -665,53 +544,16 @@ public class SettingsPage extends TabPage<SettingsScreen> {
                 super.select();
                 applyPreferredLanguageAvailability();
             }
-        }, 4);
-        lstSettings.addItem(new CustomSelectSetting(FPref.UI_PREFERRED_ART,
-            Forge.getLocalizer().getMessage("lblPreferredArt"),
-            Forge.getLocalizer().getMessage("nlPreferredArt"),
-            FModel.getMagicDb().getCardArtAvailablePreferences()) {
-                @Override
-                public void valueChanged(String newValue) {
-                    super.valueChanged(newValue);
-                    // apply right away: no restart needed (the unique prints index is rebuilt)
-                    FModel.getMagicDb().setCardArtPreference(newValue);
-                }
-            }, 4);
-        lstSettings.addItem(new BooleanSetting(FPref.UI_SMART_CARD_ART,
-            Forge.getLocalizer().getMessage("lblSmartCardArtOpt"),
-            Forge.getLocalizer().getMessage("nlSmartCardArtOpt") + "\n" +
-            Forge.getLocalizer().getMessage("nlSmartCardArtOptNote")) {
-                @Override
-                public void select() {
-                    super.select();
-                    FModel.getMagicDb().setEnableSmartCardArtSelection(
-                        FModel.getPreferences().getPrefBoolean(FPref.UI_SMART_CARD_ART));
-                }
-            }, 4);
-        lstSettings.addItem(new Setting(FPref.UI_EXCLUDED_SETS,
-            Forge.getLocalizer().getMessage("lblExcludedSets"),
-            Forge.getLocalizer().getMessage("nlExcludedSets")) {
-                private String count = String.valueOf(FModel.getExcludedEditionCodes().size());
-
-                @Override
-                public void select() {
-                    Forge.openScreen(new ExcludedSetsScreen(() -> count = String.valueOf(FModel.getExcludedEditionCodes().size())));
-                }
-                @Override
-                public void drawPrefValue(Graphics g, FSkinFont font, FSkinColor color,
-                                          float x, float y, float w, float h) {
-                    g.drawText(count, font, color, x, y, w, h, false, Align.right, false);
-                }
-            }, 4);
+        }, 3);
         lstSettings.addItem(new BooleanSetting(FPref.UI_OVERLAY_FOIL_EFFECT,
             Forge.getLocalizer().getMessage("cbDisplayFoil"),
-            Forge.getLocalizer().getMessage("nlDisplayFoil")), 4);
+            Forge.getLocalizer().getMessage("nlDisplayFoil")), 3);
         lstSettings.addItem(new BooleanSetting(FPref.UI_RANDOM_FOIL,
             Forge.getLocalizer().getMessage("cbRandomFoil"),
-            Forge.getLocalizer().getMessage("nlRandomFoil")), 4);
+            Forge.getLocalizer().getMessage("nlRandomFoil")), 3);
         lstSettings.addItem(new BooleanSetting(FPref.UI_RANDOM_ART_IN_POOLS,
             Forge.getLocalizer().getMessage("cbRandomArtInPools"),
-            Forge.getLocalizer().getMessage("nlRandomArtInPools")), 4);
+            Forge.getLocalizer().getMessage("nlRandomArtInPools")), 3);
         lstSettings.addItem(new BooleanSetting(FPref.UI_COMPACT_TABS,
             Forge.getLocalizer().getMessage("lblCompactTabs"),
             Forge.getLocalizer().getMessage("nlCompactTabs")) {
@@ -722,29 +564,29 @@ public class SettingsPage extends TabPage<SettingsScreen> {
                     TabPageScreen.COMPACT_TABS = FModel.getPreferences().getPrefBoolean(FPref.UI_COMPACT_TABS);
                     parentScreen.revalidate();
                 }
-            }, 4);
+            }, 3);
         lstSettings.addItem(new BooleanSetting(FPref.UI_COMPACT_LIST_ITEMS,
             Forge.getLocalizer().getMessage("lblCompactListItems"),
-            Forge.getLocalizer().getMessage("nlCompactListItems")), 4);
+            Forge.getLocalizer().getMessage("nlCompactListItems")), 3);
         lstSettings.addItem(new BooleanSetting(FPref.UI_HIDE_REMINDER_TEXT,
             Forge.getLocalizer().getMessage("cbHideReminderText"),
-            Forge.getLocalizer().getMessage("nlHideReminderText")), 4);
+            Forge.getLocalizer().getMessage("nlHideReminderText")), 3);
         lstSettings.addItem(new BooleanSetting(FPref.UI_MATCH_IMAGE_VISIBLE,
             Forge.getLocalizer().getMessage("lblShowMatchBackground"),
-            Forge.getLocalizer().getMessage("nlShowMatchBackground")), 4);
+            Forge.getLocalizer().getMessage("nlShowMatchBackground")), 3);
         lstSettings.addItem(new BooleanSetting(FPref.UI_LIBGDX_TEXTURE_FILTERING,
             Forge.getLocalizer().getMessage("lblBattlefieldTextureFiltering"),
-            Forge.getLocalizer().getMessage("nlBattlefieldTextureFiltering")), 4);
+            Forge.getLocalizer().getMessage("nlBattlefieldTextureFiltering")), 3);
         lstSettings.addItem(new CustomSelectSetting(FPref.UI_DISPLAY_CURRENT_COLORS,
             Forge.getLocalizer().getMessage("cbpDisplayCurrentCardColors"),
             Forge.getLocalizer().getMessage("nlDisplayCurrentCardColors"),
             new String[] {
                 ForgeConstants.DISP_CURRENT_COLORS_NEVER, ForgeConstants.DISP_CURRENT_COLORS_MULTICOLOR,
                 ForgeConstants.DISP_CURRENT_COLORS_CHANGED, ForgeConstants.DISP_CURRENT_COLORS_MULTI_OR_CHANGED,
-                ForgeConstants.DISP_CURRENT_COLORS_ALWAYS}), 4);
+                ForgeConstants.DISP_CURRENT_COLORS_ALWAYS}), 3);
         lstSettings.addItem(new BooleanSetting(FPref.UI_DISABLE_IMAGES_EFFECT_CARDS,
             Forge.getLocalizer().getMessage("lblDisableCardEffect"),
-            Forge.getLocalizer().getMessage("nlDisableCardEffect")), 4);
+            Forge.getLocalizer().getMessage("nlDisableCardEffect")), 3);
         lstSettings.addItem(new CustomSelectSetting(FPref.UI_ENABLE_BORDER_MASKING,
             Forge.getLocalizer().getMessage("lblBorderMaskOption"),
             Forge.getLocalizer().getMessage("nlBorderMaskOption"),
@@ -755,10 +597,10 @@ public class SettingsPage extends TabPage<SettingsScreen> {
                     Forge.enableUIMask = FModel.getPreferences().getPref(FPref.UI_ENABLE_BORDER_MASKING);
                     ImageCache.getInstance().disposeTextures();
                 }
-            }, 4);
+            }, 3);
         lstSettings.addItem(new BooleanSetting(FPref.UI_ENABLE_MATCH_SCROLL_INDICATOR,
             Forge.getLocalizer().getMessage("lblMatchScrollIndicator"),
-            Forge.getLocalizer().getMessage("nlMatchScrollIndicator")), 4);
+            Forge.getLocalizer().getMessage("nlMatchScrollIndicator")), 3);
         if (!GuiBase.isAndroid()) {
             lstSettings.addItem(new BooleanSetting(FPref.UI_ENABLE_MAGNIFIER,
                 Forge.getLocalizer().getMessage("lblEnableMagnifier"),
@@ -771,7 +613,7 @@ public class SettingsPage extends TabPage<SettingsScreen> {
                             Forge.setCursor(FSkin.getCursor().get(0), "0");
                         }
                     }
-                },4);
+                },3);
         }
         lstSettings.addItem(new BooleanSetting(FPref.UI_SHOW_FPS,
             Forge.getLocalizer().getMessage("lblShowFPSDisplay"),
@@ -782,44 +624,41 @@ public class SettingsPage extends TabPage<SettingsScreen> {
                 //update
                 Forge.showFPS = FModel.getPreferences().getPrefBoolean(FPref.UI_SHOW_FPS);
             }
-        },4);
+        },3);
         lstSettings.addItem(new CustomSelectSetting(FPref.UI_CARD_COUNTER_DISPLAY_TYPE,
             Forge.getLocalizer().getMessage("cbpCounterDisplayType"),
             Forge.getLocalizer().getMessage("nlCounterDisplayType"),
             new String[] {
                 ForgeConstants.CounterDisplayType.TEXT.getName(), ForgeConstants.CounterDisplayType.IMAGE.getName(),
                 ForgeConstants.CounterDisplayType.HYBRID.getName(), ForgeConstants.CounterDisplayType.OLD_WHEN_SMALL.getName()
-            }), 4);
+            }), 3);
 
         // CARD OVERLAYS TAB
         lstSettings.addItem(new BooleanSetting(FPref.UI_SHOW_CARD_OVERLAYS,
             Forge.getLocalizer().getMessage("lblShowCardOverlays"),
-            Forge.getLocalizer().getMessage("nlShowCardOverlays")), 5);
+            Forge.getLocalizer().getMessage("nlShowCardOverlays")), 4);
         lstSettings.addItem(new BooleanSetting(FPref.UI_OVERLAY_CARD_NAME,
             Forge.getLocalizer().getMessage("lblShowCardNameOverlays"),
-            Forge.getLocalizer().getMessage("nlShowCardNameOverlays")), 5);
+            Forge.getLocalizer().getMessage("nlShowCardNameOverlays")), 4);
         lstSettings.addItem(new BooleanSetting(FPref.UI_OVERLAY_CARD_MANA_COST,
             Forge.getLocalizer().getMessage("lblShowCardManaCostOverlays"),
-            Forge.getLocalizer().getMessage("nlShowCardManaCostOverlays")), 5);
+            Forge.getLocalizer().getMessage("nlShowCardManaCostOverlays")), 4);
         lstSettings.addItem(new BooleanSetting(FPref.UI_OVERLAY_CARD_PERPETUAL_MANA_COST,
             Forge.getLocalizer().getMessage("lblShowPerpetualCardManaCostOverlays"),
-            Forge.getLocalizer().getMessage("nlShowPerpetualCardManaCostOverlays")), 5);
+            Forge.getLocalizer().getMessage("nlShowPerpetualCardManaCostOverlays")), 4);
         lstSettings.addItem(new BooleanSetting(FPref.UI_OVERLAY_CARD_POWER,
             Forge.getLocalizer().getMessage("lblShowCardPTOverlays"),
-            Forge.getLocalizer().getMessage("nlShowCardPTOverlays")), 5);
+            Forge.getLocalizer().getMessage("nlShowCardPTOverlays")), 4);
         lstSettings.addItem(new BooleanSetting(FPref.UI_OVERLAY_CARD_ID,
             Forge.getLocalizer().getMessage("lblShowCardIDOverlays"),
-            Forge.getLocalizer().getMessage("nlShowCardIDOverlays")), 5);
-        lstSettings.addItem(new BooleanSetting(FPref.UI_OVERLAY_DRAFT_RANKING,
-            Forge.getLocalizer().getMessage("lblShowDraftRankingOverlay"),
-            Forge.getLocalizer().getMessage("nlShowDraftRankingOverlay")), 5);
+            Forge.getLocalizer().getMessage("nlShowCardIDOverlays")), 4);
         lstSettings.addItem(new BooleanSetting(FPref.UI_OVERLAY_ABILITY_ICONS,
             Forge.getLocalizer().getMessage("lblShowAbilityIconsOverlays"),
-            Forge.getLocalizer().getMessage("nlShowAbilityIconsOverlays")), 5);
+            Forge.getLocalizer().getMessage("nlShowAbilityIconsOverlays")), 4);
         lstSettings.addItem(new CustomSelectSetting(FPref.UI_ARROW_OPTION,
             Forge.getLocalizer().getMessage("lblLaserArrowsOption"),
             Forge.getLocalizer().getMessage("nlLaserArrowsOption"),
-            new String[] { "Default", "Point", "Line" }), 5);
+            new String[] { "Default", "Point", "Line" }), 4);
 
         // VIBRATION OPTIONS TAB
         Map<String, String> intensityOptions = new LinkedHashMap<>();
@@ -831,22 +670,13 @@ public class SettingsPage extends TabPage<SettingsScreen> {
         lstSettings.addItem(new LocalizedSelectSetting(FPref.UI_VIBRATE_INTENSITY,
             Forge.getLocalizer().getMessage("lblVibrationIntensity"),
             Forge.getLocalizer().getMessage("nlVibrationIntensity"),
-            intensityOptions), 6);
+            intensityOptions), 5);
         lstSettings.addItem(new BooleanSetting(FPref.UI_VIBRATE_ON_LONG_PRESS,
             Forge.getLocalizer().getMessage("lblVibrateAfterLongPress"),
-            Forge.getLocalizer().getMessage("nlVibrateAfterLongPress")), 6);
+            Forge.getLocalizer().getMessage("nlVibrateAfterLongPress")), 5);
         lstSettings.addItem(new BooleanSetting(FPref.UI_VIBRATE_ON_LIFE_LOSS,
             Forge.getLocalizer().getMessage("lblVibrateWhenLosingLife"),
-            Forge.getLocalizer().getMessage("nlVibrateWhenLosingLife")), 6);
-        lstSettings.addItem(new BooleanSetting(FPref.UI_VIBRATE_ON_ENEMY_ENCOUNTER,
-            Forge.getLocalizer().getMessage("lblVibrateOnEnemyEncounter"),
-            Forge.getLocalizer().getMessage("nlVibrateOnEnemyEncounter")), 6);
-        lstSettings.addItem(new BooleanSetting(FPref.UI_VIBRATE_ON_ADVENTURE_REWARD,
-            Forge.getLocalizer().getMessage("lblVibrateOnAdventureReward"),
-            Forge.getLocalizer().getMessage("nlVibrateOnAdventureReward")), 6);
-        lstSettings.addItem(new BooleanSetting(FPref.UI_VIBRATE_ON_SHOP_ACTION,
-            Forge.getLocalizer().getMessage("lblVibrateOnShopAction"),
-            Forge.getLocalizer().getMessage("nlVibrateOnShopAction")), 6);
+            Forge.getLocalizer().getMessage("nlVibrateWhenLosingLife")), 5);
 
         // SOUND OPTIONS TAB
         lstSettings.addItem(new CustomSelectSetting(FPref.UI_CURRENT_SOUND_SET,
@@ -858,7 +688,7 @@ public class SettingsPage extends TabPage<SettingsScreen> {
                     super.valueChanged(newValue);
                     SoundSystem.instance.invalidateSoundCache();
                 }
-            }, 7);
+            }, 6);
         lstSettings.addItem(new CustomSelectSetting(FPref.UI_CURRENT_MUSIC_SET,
             Forge.getLocalizer().getMessage("cbpMusicSets"),
             Forge.getLocalizer().getMessage("nlpMusicSets"),
@@ -869,11 +699,11 @@ public class SettingsPage extends TabPage<SettingsScreen> {
                             MusicPlaylist.invalidateMusicPlaylist();
                             SoundSystem.instance.changeBackgroundTrack();
                         }
-                    }, 7);
+                    }, 6);
         lstSettings.addItem(new CustomSelectSetting(FPref.UI_VOL_SOUNDS,
             Forge.getLocalizer().getMessage("cbAdjustSoundsVolume"),
             Forge.getLocalizer().getMessage("nlAdjustSoundsVolume"),
-            new String[] { "0", "10", "20", "30", "40", "50", "60", "70", "80", "90", "100" }), 7);
+            new String[] { "0", "10", "20", "30", "40", "50", "60", "70", "80", "90", "100" }), 6);
         lstSettings.addItem(new CustomSelectSetting(FPref.UI_VOL_MUSIC,
             Forge.getLocalizer().getMessage("cbAdjustMusicVolume"),
             Forge.getLocalizer().getMessage("nlAdjustMusicVolume"),
@@ -884,28 +714,15 @@ public class SettingsPage extends TabPage<SettingsScreen> {
                     //update background music when this setting changes
                     SoundSystem.instance.changeBackgroundTrack();
                 }
-            }, 7);
+            }, 6);
         if (!GuiBase.isAndroid() && !GuiBase.isIOS()) {
             lstSettings.addItem(new BooleanSetting(FPref.UI_PAUSE_MUSIC_ON_FOCUS_LOSS,
                 Forge.getLocalizer().getMessage("cbPauseMusicOnFocusLoss"),
-                Forge.getLocalizer().getMessage("nlPauseMusicOnFocusLoss")), 7);
+                Forge.getLocalizer().getMessage("nlPauseMusicOnFocusLoss")), 6);
         }
         /*lstSettings.addItem(new BooleanSetting(FPref.UI_ALT_SOUND_SYSTEM,
             "Use Alternate Sound System",
-            "Use the alternate sound system (only use if you have issues with sound not playing or disappearing)."), 7);*/
-        lstSettings.addItem(new IntegerSelectSetting(
-            ForgeNetPreferences.FNetPref.NET_PORT,
-            Forge.getLocalizer().getMessage("lblServerPort"),
-            Forge.getLocalizer().getMessage("nlServerPort"), 1024, 65535), 8);
-        lstSettings.addItem(new LocalizedSelectSetting(
-            ForgeNetPreferences.FNetPref.UPnP,
-            Forge.getLocalizer().getMessage("lblUPnPTitle"),
-            Forge.getLocalizer().getMessage("nlServerUPnPOptions"),
-            ForgeConstants.getUPnPPreferenceMapping()), 8);
-        lstSettings.addItem(new IntegerSelectSetting(
-            ForgeNetPreferences.FNetPref.NET_AFK_TIMEOUT,
-            Forge.getLocalizer().getMessage("lblAfkTimeout"),
-            Forge.getLocalizer().getMessage("nlAfkTimeout"), 0, 60), 8);
+            "Use the alternate sound system (only use if you have issues with sound not playing or disappearing)."), 6);*/
     }
 
     public void refreshSkinsList() {
@@ -926,15 +743,19 @@ public class SettingsPage extends TabPage<SettingsScreen> {
         }
     }
 
+    @Override
+    protected void onActivate() {
+        applySearch();
+    }
+
     private void applySearch() {
         final String query = txtSearch.getText().toLowerCase().trim();
-        if (query.isEmpty()) {
-            lstSettings.setItemFilter(null);
-            return;
-        }
+        final boolean devMode = FModel.getPreferences().getPrefBoolean(FPref.DEV_MODE_ENABLED);
         lstSettings.setItemFilter(setting ->
-            (setting.label != null && setting.label.toLowerCase().contains(query))
-            || (setting.description != null && setting.description.toLowerCase().contains(query)));
+            (devMode || setting.pref != FPref.MATCH_AI_FLAT_MONTE_CARLO)
+            && (query.isEmpty()
+                || (setting.label != null && setting.label.toLowerCase().contains(query))
+                || (setting.description != null && setting.description.toLowerCase().contains(query))));
     }
 
     @Override
