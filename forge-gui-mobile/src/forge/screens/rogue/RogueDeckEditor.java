@@ -15,6 +15,8 @@ import forge.itemmanager.CardManager;
 import forge.itemmanager.ItemManagerConfig;
 import forge.localinstance.achievements.RogueCommanderAchievements;
 import forge.menu.FDropDownMenu;
+import forge.sound.SoundEffectType;
+import forge.sound.SoundSystem;
 import forge.toolbox.FDisplayObject;
 import forge.toolbox.FLabel;
 import forge.toolbox.FOptionPane;
@@ -139,6 +141,16 @@ public class RogueDeckEditor extends FDeckEditor {
         header.revalidate();
     }
 
+    private int mainDeckSize() {
+        return run.getCurrentDeck().getMain().countAll();
+    }
+
+    private void playCardMoveSound(int previousSize, SoundEffectType sound) {
+        if (mainDeckSize() != previousSize) {
+            SoundSystem.instance.play(sound, sound.isSynced());
+        }
+    }
+
     private MainPage mainPage() {
         for (Object page : tabPages) {
             if (page instanceof MainPage main) {
@@ -195,16 +207,22 @@ public class RogueDeckEditor extends FDeckEditor {
 
         @Override
         public void moveCard(PaperCard card, CardManagerPage destination, int qty) {
+            RogueDeckEditor editor = holder.editor;
+            int previousSize = editor.mainDeckSize();
             super.moveCard(card, destination, qty);
-            holder.editor.edits.added(List.of(new AbstractMap.SimpleImmutableEntry<>(card, qty)));
-            holder.editor.refreshHeader();
+            editor.edits.added(List.of(new AbstractMap.SimpleImmutableEntry<>(card, qty)));
+            editor.playCardMoveSound(previousSize, SoundEffectType.Draw);
+            editor.refreshHeader();
         }
 
         @Override
         public void moveCards(Iterable<Entry<PaperCard, Integer>> cards, CardManagerPage destination) {
+            RogueDeckEditor editor = holder.editor;
+            int previousSize = editor.mainDeckSize();
             super.moveCards(cards, destination);
-            holder.editor.edits.added(cards);
-            holder.editor.refreshHeader();
+            editor.edits.added(cards);
+            editor.playCardMoveSound(previousSize, SoundEffectType.Draw);
+            editor.refreshHeader();
         }
 
         @Override
@@ -237,11 +255,14 @@ public class RogueDeckEditor extends FDeckEditor {
         public void moveCard(PaperCard card, CardManagerPage destination, int qty) {
             int amount = Math.min(cardManager.getItemCount(card), qty);
             RogueDeckEditor editor = holder.editor;
+            int previousSize = editor.mainDeckSize();
             String refusal = editor.edits.remove(List.of(new AbstractMap.SimpleImmutableEntry<>(card, amount)),
                 () -> super.moveCard(card, destination, amount));
             if (refusal != null) {
                 FOptionPane.showMessageDialog(refusal, Localizer.getInstance().getMessage("lblRogueRemovalLimitReached"),
                     FOptionPane.WARNING_ICON);
+            } else {
+                editor.playCardMoveSound(previousSize, SoundEffectType.FlipCard);
             }
             editor.refreshHeader();
         }
@@ -249,10 +270,13 @@ public class RogueDeckEditor extends FDeckEditor {
         @Override
         public void moveCards(Iterable<Entry<PaperCard, Integer>> cards, CardManagerPage destination) {
             RogueDeckEditor editor = holder.editor;
+            int previousSize = editor.mainDeckSize();
             String refusal = editor.edits.remove(cards, () -> super.moveCards(cards, destination));
             if (refusal != null) {
                 FOptionPane.showMessageDialog(refusal, Localizer.getInstance().getMessage("lblRogueRemovalLimitReached"),
                     FOptionPane.WARNING_ICON);
+            } else {
+                editor.playCardMoveSound(previousSize, SoundEffectType.FlipCard);
             }
             editor.refreshHeader();
         }

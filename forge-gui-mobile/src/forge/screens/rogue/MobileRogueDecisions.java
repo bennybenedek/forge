@@ -18,6 +18,8 @@ import forge.assets.FImage;
 import forge.gui.FThreads;
 import forge.gui.GuiBase;
 import forge.item.PaperCard;
+import forge.sound.SoundEffectType;
+import forge.sound.SoundSystem;
 import forge.util.Localizer;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -110,7 +112,10 @@ class MobileRogueDecisions implements RogueDecisions {
 
     @Override
     public ShopAnswer shop(ShopOffer offer) {
-        return RogueQuestion.ask(q -> new RogueShopScreen(offer, q));
+        return RogueQuestion.ask(q -> {
+            SoundSystem.instance.play(SoundEffectType.RogueBazaarOpen, SoundEffectType.RogueBazaarOpen.isSynced());
+            return new RogueShopScreen(offer, q);
+        });
     }
 
     @Override
@@ -146,10 +151,13 @@ class MobileRogueDecisions implements RogueDecisions {
                 HostedMatch hostedMatch = GuiBase.getInterface().hostMatch();
                 hostedMatch.setEndGameHook(() -> match.recordPublicCards().accept(hostedMatch));
                 run.setHostedMatch(hostedMatch);
+                SoundSystem.instance.setRunWinSoundEnabled(
+                    run.getCurrentNodeIndex() >= run.getPath().getNodeCount() - 1);
                 hostedMatch.startMatch(match.rules(), match.variants(), match.players(), match.human(),
                     GuiBase.getInterface().getNewGuiGame());
                 started.complete(null);
-            } catch (RuntimeException e) {
+            } catch (RuntimeException | Error e) {
+                SoundSystem.instance.setRunWinSoundEnabled(false);
                 started.completeExceptionally(e);
             }
         });
@@ -175,6 +183,7 @@ class MobileRogueDecisions implements RogueDecisions {
     public void runStarted(RogueRun run) {
         run.getPath().revealVisible(run);
         FThreads.invokeInEdtLater(() -> {
+            SoundSystem.instance.play(SoundEffectType.RogueRunStart, SoundEffectType.RogueRunStart.isSynced());
             RogueController.backToRuns();
             RogueMapScreen map = new RogueMapScreen();
             map.playIntro();
