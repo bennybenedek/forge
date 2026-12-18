@@ -85,7 +85,7 @@ Example: `RC | Bugfix | user decks loaded instead of rogue decks`
 - `forge-ai`: AI behavior and simulation logic.
 - `forge-gui`: resources and shared GUI assets (including card scripts in `res/cardsfolder`).
 - `forge-gui-desktop`: Swing desktop app and many tests.
-- `forge-gui-mobile`, `forge-gui-mobile-dev`, `forge-gui-android`, `forge-gui-ios`: mobile stacks.
+- `forge-gui-mobile`, `forge-gui-mobile-dev`, `forge-gui-android`: mobile stacks.
 
 ## Build, tests, and launch setup
 

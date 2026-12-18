@@ -29,6 +29,11 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      - name: Check standalone exclusions
+        if: github.ref == 'refs/heads/rogueCommander'
+        shell: pwsh
+        run: ./tools/check-standalone.ps1
+
       - name: Set up JDK 17
         uses: actions/setup-java@v5
         with:
@@ -211,6 +216,27 @@ jobs:
           compgen -G 'release-artifacts/forge-installer-*.jar' > /dev/null
           compgen -G 'release-artifacts/*.tar.bz2' > /dev/null
           ls -lh release-artifacts/
+
+      - name: Check standalone desktop archive
+        if: github.ref == 'refs/heads/rogueCommander'
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import tarfile
+
+          archive, = Path('release-artifacts').glob('*.tar.bz2')
+          required = {'build.txt'} | {f'{name}.{ext}' for name in ('forge', 'forge-adventure')
+                                       for ext in ('exe', 'cmd', 'sh', 'command')}
+          with tarfile.open(archive, 'r|bz2') as bundle:
+              for entry in bundle:
+                  path = Path(entry.name)
+                  if path.name.startswith('adventure-editor') or path.name == 'gdx-particle-editor.jar':
+                      raise SystemExit(f'Unexpected editor file in {archive}: {path}')
+                  if entry.isfile() and entry.size:
+                      required.discard(str(path))
+          if required:
+              raise SystemExit(f'Missing or empty files in {archive}: {sorted(required)}')
+          PY
 
       - name: Upload artifacts to GitHub
         uses: actions/upload-artifact@v4
