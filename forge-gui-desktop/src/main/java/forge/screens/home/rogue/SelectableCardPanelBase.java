@@ -16,6 +16,8 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
+import java.util.List;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -249,6 +251,32 @@ public abstract class SelectableCardPanelBase extends SkinnedPanel implements
    * checking).
    */
   protected abstract void toggleSelection();
+
+  /**
+   * Toggle this card in the selection. With a limit of one, selecting a card replaces the current
+   * selection.
+   */
+  protected final void toggleSelectionWithLimit(Set<PaperCard> selectedCards,
+      List<? extends SelectableCardPanelBase> cardPanels, int maxSelections) {
+    if (selectedCards.remove(card)) {
+      setSelected(false);
+      return;
+    }
+
+    if (maxSelections == 1) {
+      selectedCards.clear();
+      for (SelectableCardPanelBase panel : cardPanels) {
+        if (panel.selected) {
+          panel.setSelected(false);
+        }
+      }
+    }
+
+    if (selectedCards.size() < maxSelections) {
+      selectedCards.add(card);
+      setSelected(true);
+    }
+  }
 
   @Override
   public void doLayout() {

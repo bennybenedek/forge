@@ -40,14 +40,7 @@ public class RogueCardPickScreen extends RogueScreen {
     }
 
     private void toggle(int index) {
-        if (!picked.remove(index)) {
-            if (choice.max() == 1) {
-                picked.clear();
-            }
-            if (picked.size() < choice.max()) {
-                picked.add(index);
-            }
-        }
+        RogueCardGrid.toggle(picked, index, choice.max());
         update();
     }
 

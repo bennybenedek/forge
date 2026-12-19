@@ -65,9 +65,7 @@ public class RogueRewardScreen extends RogueScreen {
     }
 
     private void toggle(int index) {
-        if (!picked.remove(index) && picked.size() < maxSelections) {
-            picked.add(index);
-        }
+        RogueCardGrid.toggle(picked, index, maxSelections);
     }
 
     @Override
