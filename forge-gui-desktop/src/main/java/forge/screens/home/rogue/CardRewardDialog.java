@@ -346,9 +346,17 @@ public class CardRewardDialog {
       if (selectedCards.contains(card)) {
         selectedCards.remove(card);
         setSelected(false);
-      } else if (selectedCards.size() < maxSelections) {
-        selectedCards.add(card);
-        setSelected(true);
+      } else {
+        if (maxSelections == 1) {
+          selectedCards.clear();
+          for (SelectableCardPanel cardPanel : cardPanels) {
+            cardPanel.setSelected(false);
+          }
+        }
+        if (selectedCards.size() < maxSelections) {
+          selectedCards.add(card);
+          setSelected(true);
+        }
       }
 
       lblInfo.setText(getInfoText());
