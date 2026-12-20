@@ -38,6 +38,18 @@ public class RogueCardGrid extends RogueScrollPane {
         }
     }
 
+    /** Toggles a card index in a selection. With a limit of one, choosing a card replaces the current choice. */
+    static void toggle(Set<Integer> picked, int index, int max) {
+        if (!picked.remove(index)) {
+            if (max == 1) {
+                picked.clear();
+            }
+            if (picked.size() < max) {
+                picked.add(index);
+            }
+        }
+    }
+
     @Override
     protected ScrollBounds layoutAndGetScrollBounds(float visibleWidth, float visibleHeight) {
         float u = RogueLook.unit();

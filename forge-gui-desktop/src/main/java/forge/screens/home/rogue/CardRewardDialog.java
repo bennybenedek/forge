@@ -343,14 +343,7 @@ public class CardRewardDialog {
 
     @Override
     protected void toggleSelection() {
-      if (selectedCards.contains(card)) {
-        selectedCards.remove(card);
-        setSelected(false);
-      } else if (selectedCards.size() < maxSelections) {
-        selectedCards.add(card);
-        setSelected(true);
-      }
-
+      toggleSelectionWithLimit(selectedCards, cardPanels, maxSelections);
       lblInfo.setText(getInfoText());
     }
   }
