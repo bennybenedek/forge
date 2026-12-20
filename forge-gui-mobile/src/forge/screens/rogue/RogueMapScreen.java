@@ -1,16 +1,13 @@
 package forge.screens.rogue;
 
 import com.badlogic.gdx.graphics.Color;
-import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.utils.Align;
 import forge.Forge;
 import forge.Graphics;
 import forge.assets.FSkin;
 import forge.assets.FSkinImage;
 import forge.card.CardZoom;
-import forge.deck.Deck;
 import forge.gamemodes.rogue.CodexHelper;
-import forge.gamemodes.rogue.RogueConfig;
 import forge.gamemodes.rogue.RogueMetaProgress;
 import forge.gamemodes.rogue.RoguePlanebound;
 import forge.gamemodes.rogue.RoguePlaneboundType;
@@ -35,7 +32,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
-import org.tinylog.Logger;
 
 /**
  * The run's map. Upright: the map with Enter and Reroll under it, then the run bar and the tabs; a tap on a node opens
@@ -442,8 +438,8 @@ public class RogueMapScreen extends RogueScreen {
      */
     private class Details extends RogueScrollPane {
         private final Supplier<RoguePathNode> shown;
-        private final Rectangle commanderAvatar = new Rectangle();
-        private final Rectangle commanderName = new Rectangle();
+        private final OpponentAvatar avatar = add(new OpponentAvatar());
+        private final OpponentAvatar commanderName = add(new OpponentAvatar());
 
         Details(Supplier<RoguePathNode> shown) {
             this.shown = shown;
@@ -451,6 +447,22 @@ public class RogueMapScreen extends RogueScreen {
 
         @Override
         protected ScrollBounds layoutAndGetScrollBounds(float visibleWidth, float visibleHeight) {
+            RogueRun run = run();
+            RoguePathNode node = shown.get();
+            RoguePlanebound planebound = run != null && node instanceof NodePlanebound n && !run.getPath().isFaceDown(run, n)
+                ? n.getRoguePlanebound() : null;
+            avatar.show(planebound);
+            commanderName.show(planebound);
+            float u = RogueLook.unit();
+            // The boxes where paint draws the avatar and name
+            avatar.setBounds(12 * u, 58 * u, 26 * u, 26 * u);
+            if (planebound != null) {
+                String name = planebound.planeboundName();
+                float nameWidth = visibleWidth - 56 * u;
+                boolean wraps = RogueLook.textWidth(name, 1.05f) > nameWidth;
+                commanderName.setBounds(44 * u, 57 * u, wraps ? nameWidth : RogueLook.textWidth(name, 1.05f),
+                    wraps ? RogueLook.wrappedHeight(name, nameWidth, 0.95f) : RogueLook.lineHeight(1.05f));
+            }
             return new ScrollBounds(visibleWidth, Math.max(visibleHeight, paint(null, visibleWidth)));
         }
 
@@ -464,35 +476,8 @@ public class RogueMapScreen extends RogueScreen {
             return 6 * RogueLook.unit();
         }
 
-        @Override
-        public boolean tap(float x, float y, int count) {
-            RogueRun run = run();
-            RoguePathNode node = shown.get();
-            if (run == null || !(node instanceof NodePlanebound n) || run.getPath().isFaceDown(run, n)) {
-                return false;
-            }
-            float contentY = y + getScrollTop();
-            if (!commanderAvatar.contains(x, contentY) && !commanderName.contains(x, contentY)) {
-                return false;
-            }
-            List<PaperCard> commanders;
-            try {
-                Deck deck = RogueConfig.loadPlaneboundDeck(n.getRoguePlanebound());
-                commanders = deck == null ? List.of() : deck.getCommanders();
-            } catch (RuntimeException e) {
-                Logger.warn(e, "Could not load commander preview for {}", n.getRoguePlanebound().planeboundName());
-                return true;
-            }
-            if (!commanders.isEmpty()) {
-                CardZoom.show(commanders, 0, null);
-            }
-            return true;
-        }
-
         /** Draws the content when g is set, and returns its height either way. */
         private float paint(Graphics g, float w) {
-            commanderAvatar.set(0, 0, 0, 0);
-            commanderName.set(0, 0, 0, 0);
             RogueRun run = run();
             RoguePathNode node = shown.get();
             if (run == null || node == null) {
@@ -532,9 +517,6 @@ public class RogueMapScreen extends RogueScreen {
             // A long name takes two lines rather than losing its end; everything under it moves down
             boolean wraps = RogueLook.textWidth(name, 1.05f) > nameWidth;
             float shift = wraps ? Math.max(0, RogueLook.wrappedHeight(name, nameWidth, 0.95f) - 14 * u) : 0;
-            commanderAvatar.set(12 * u, 58 * u, 26 * u, 26 * u);
-            commanderName.set(44 * u, 57 * u, wraps ? nameWidth : RogueLook.textWidth(name, 1.05f),
-                wraps ? RogueLook.wrappedHeight(name, nameWidth, 0.95f) : RogueLook.lineHeight(1.05f));
             float rulesTop = (named ? 124 * u : 108 * u) + shift;
             float y = rulesTop + RogueLook.wrappedHeight(rules, side - 24 * u, 0.8f) + 4 * u;
             float rewards = y + 5 * u;
@@ -573,6 +555,46 @@ public class RogueMapScreen extends RogueScreen {
                 RogueLook.wrap(g, reason, 12 * u, top + rewards + 18 * u, side - 24 * u, 0.8f, RogueLook.SOFT, Align.left);
             }
             return end;
+        }
+    }
+
+    /** Over the shown opponent's avatar or name: a tap zooms its commanders, and the pointer shows them beside it. */
+    private static class OpponentAvatar extends FDisplayObject {
+        private RoguePlanebound planebound;
+        private List<PaperCard> commanders;
+
+        void show(RoguePlanebound shown) {
+            if (shown != planebound) {
+                planebound = shown;
+                commanders = null;
+            }
+            setVisible(shown != null);
+        }
+
+        private List<PaperCard> commanders() {
+            if (commanders == null) {
+                commanders = CodexHelper.getPlaneboundCommanders(planebound);
+            }
+            return commanders;
+        }
+
+        @Override
+        public void draw(Graphics g) {
+        }
+
+        @Override
+        public boolean tap(float x, float y, int count) {
+            if (commanders().isEmpty()) {
+                return false;
+            }
+            CardZoom.show(commanders(), 0, null);
+            return true;
+        }
+
+        @Override
+        public void setHovered(boolean hovered) {
+            super.setHovered(hovered);
+            RogueScreen.hoverCards(this, hovered, hovered ? commanders() : List.of());
         }
     }
 

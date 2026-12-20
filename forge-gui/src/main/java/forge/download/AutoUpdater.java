@@ -20,6 +20,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.function.BooleanSupplier;
 import javax.swing.SwingUtilities;
 import org.apache.commons.lang3.StringUtils;
 
@@ -49,7 +50,8 @@ public class AutoUpdater {
         return snapsBuildDate;
     }
 
-    public boolean attemptToUpdate(CompletableFuture<String> cf) {
+    /** @param canExit asks the user whether Forge may close, before an update closes it */
+    public boolean attemptToUpdate(CompletableFuture<String> cf, BooleanSupplier canExit) {
         System.out.println("DEBUG: AutoUpdater.attemptToUpdate() called");
         if (!verifyUpdateable()) {
             System.out.println("DEBUG: verifyUpdateable() returned false - update check aborted");
@@ -57,7 +59,7 @@ public class AutoUpdater {
         }
         System.out.println("DEBUG: verifyUpdateable() passed - proceeding with update check");
         try {
-            if (downloadUpdate(cf)) {
+            if (downloadUpdate(cf, canExit)) {
                 extractAndRestart();
             } else {
                 System.out.println("DEBUG: downloadUpdate() returned false - no update needed or download failed");
@@ -263,7 +265,7 @@ public class AutoUpdater {
         }
     }
 
-    private boolean downloadUpdate(CompletableFuture<String> cf) throws URISyntaxException, IOException, ExecutionException, InterruptedException {
+    private boolean downloadUpdate(CompletableFuture<String> cf, BooleanSupplier canExit) throws URISyntaxException, IOException, ExecutionException, InterruptedException {
         // TODO Change the "auto" to be more auto.
         if (isLoading) {
             // We need to preload enough of a Skins to show a dialog and a button if we're in loading
@@ -276,7 +278,7 @@ public class AutoUpdater {
         String message = localizer.getMessage("lblNewVersionForgeAvailableUpdateConfirm", v, b) + logs;
         final List<String> options = List.of(localizer.getMessage("lblUpdateNow"), localizer.getMessage("lblUpdateLater"));
         if (SOptionPane.showOptionDialog(message, localizer.getMessage("lblNewVersionAvailable"), null, options, 0) == 0) {
-            return downloadFromForge();
+            return downloadFromForge(canExit);
         }
 
         return false;
@@ -294,7 +296,7 @@ public class AutoUpdater {
         }
     }
 
-    private boolean downloadFromForge() {
+    private boolean downloadFromForge(BooleanSupplier canExit) {
         System.out.println("DEBUG: Downloading from: " + packageUrl);
         System.out.println("DEBUG: Saving to: " + System.getProperty("user.home") + "/Downloads/" + version + "-upgrade.jar");
 
@@ -309,7 +311,11 @@ public class AutoUpdater {
 
                         if (packagePath != null) {
                             System.out.println("DEBUG: Download successful! Saved to: " + packagePath);
-                            restartAndUpdate(packagePath);
+                            FThreads.invokeInEdtNowOrLater(() -> {
+                                if (canExit.getAsBoolean()) {
+                                    restartAndUpdate(packagePath);
+                                }
+                            });
                         } else {
                             System.err.println("ERROR: Download failed - check HTTP response code above");
                             // Show error dialog to user

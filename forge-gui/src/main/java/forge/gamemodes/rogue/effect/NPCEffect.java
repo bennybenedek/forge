@@ -212,18 +212,19 @@ public enum NPCEffect implements RogueEffect {
 
     // Narset effects
     NARSET_SINS("npc_narset_sins", "Narset's Sins",
-        "Gain the {{Item}}s [[Corrupted Powerstone]] and [[Chaos Capsule]]. ![[Narset Item - Corrupted Powerstone]] ![[Narset Item - Chaos Capsule]]", NPC.NARSET,
+        "Gain the {{Item}}s **Corrupted Powerstone** and **Chaos Capsule**. " +
+            "![[Narset Item - Corrupted Powerstone]] ![[Narset Item - Chaos Capsule]]", NPC.NARSET,
         EffectType.ONESHOT, null) {
+        private final List<String> items = ImmutableList.of("Narset Item - Corrupted Powerstone", "Narset Item - Chaos Capsule");
+
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
-            addCarryCards(run, ctx, List.of("Narset Item - Corrupted Powerstone", "Narset Item - Chaos Capsule"),
-                CarryCardType.ITEM);
+            addCarryCards(run, ctx, items, CarryCardType.ITEM);
         }
 
         @Override
         public boolean isChoiceAvailable(RogueRun run) {
-            return canAddAllCarryCards(run,
-                List.of("Narset Item - Corrupted Powerstone", "Narset Item - Chaos Capsule"));
+            return canAddAllCarryCards(run, items);
         }
     },
     NARSET_UTENSILS("npc_narset_utensils", "Narset's Utensils",

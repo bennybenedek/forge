@@ -1,4 +1,6 @@
-# iOS modern-Java pipeline
+# Upstream Forge iOS builds
+
+Standalone Rogue Commander supports desktop and Android. The instructions below apply to the [upstream Forge checkout](https://github.com/Card-Forge/forge/tree/master/forge-gui-ios).
 
 MobiVM/RoboVM ships a **Java-7-era runtime library** (no `java.util.function`,
 `java.util.stream`, `Optional`, `java.time`, `java.nio.file`, and none of the

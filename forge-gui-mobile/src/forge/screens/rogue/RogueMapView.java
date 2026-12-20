@@ -332,17 +332,17 @@ public class RogueMapView extends FScrollPane {
         }
     }
 
-    private static WeakReference<RogueRun> facesRun = new WeakReference<>(null);
+    private static WeakReference<RoguePath> facesPath = new WeakReference<>(null);
     private static final Set<Integer> faceUp = new HashSet<>();
     private static final Map<Integer, Float> turning = new HashMap<>();
 
     /**
-     * How far plane index has turned face up, 0 to 1. A plane the map has not shown face up before in this run turns
-     * over the first time it is drawn so; the first look at a run shows its planes as they are.
+     * How far plane index has turned face up, 0 to 1. Newly revealed planes turn over the first time they are drawn.
+     * The first look at a path shows its planes as they are.
      */
     private float turned(int index, boolean down) {
-        if (facesRun.get() != run) {
-            facesRun = new WeakReference<>(run);
+        if (facesPath.get() != path) {
+            facesPath = new WeakReference<>(path);
             faceUp.clear();
             turning.clear();
             for (int i = 0; i < path.getNodeCount(); i++) {
@@ -355,15 +355,23 @@ public class RogueMapView extends FScrollPane {
             return 0;
         }
         if (faceUp.add(index)) {
+            RoguePath revealPath = path;
             float delay = 0.15f * turning.size();
             turning.put(index, 0f);
             RogueMotion.play(delay + 0.5f, t -> {
+                if (facesPath.get() != revealPath) {
+                    return;
+                }
                 float progress = Math.max(0, (t * (delay + 0.5f) - delay) / 0.5f);
                 Float previous = turning.put(index, progress);
                 if (previous != null && previous == 0f && progress > 0f && t < 1f) {
                     SoundSystem.instance.play(SoundEffectType.RoguePlaneReveal, SoundEffectType.RoguePlaneReveal.isSynced());
                 }
-            }, () -> turning.remove(index));
+            }, () -> {
+                if (facesPath.get() == revealPath) {
+                    turning.remove(index);
+                }
+            });
         }
         return turning.getOrDefault(index, 1f);
     }

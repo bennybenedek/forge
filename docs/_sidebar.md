@@ -27,6 +27,8 @@
     - [Create Creature Sprites](Adventure/Create-New-Creature-Sprites.md)
     - [Create Rewards](Adventure/Create-Rewards.md)
     - [Create Maps](Adventure/Create-new-Maps.md)
+    - [Create Dialogs](Adventure/Create-Dialogs.md)
+    - [Create Quests](Adventure/Create-Quests.md)
     - [Configure Planes](Adventure/Configure-Planes.md)
     - [Configure Starting Sets](Adventure/Configure-Sets.md)
 
@@ -49,7 +51,7 @@
   - [IntelliJ Setup](Development/IntelliJ-setup/IntelliJ-setup.md)
   - [Snapshots & Releases](Development/Snapshots-and-Releases.md)
   - [Android Builds](Development/Android-Builds.md)
-  - [iOS Builds](Development/iOS-Builds.md)
+  - [Rogue Commander upstream merges](Development/Rogue-Commander-Merges.md)
   - [Dev Mode](Development/DevMode.md)
   - [Ownership](Development/ownership.md)
   - [Docker Container](docker-setup.md)
