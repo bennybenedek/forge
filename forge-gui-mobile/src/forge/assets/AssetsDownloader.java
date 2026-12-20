@@ -7,6 +7,7 @@ import java.util.Date;
 import java.util.List;
 
 import com.badlogic.gdx.files.FileHandle;
+import com.badlogic.gdx.utils.GdxRuntimeException;
 import forge.gui.GuiBase;
 import forge.util.BuildInfo;
 import org.apache.commons.lang3.StringUtils;
@@ -219,18 +220,23 @@ public class AssetsDownloader {
             }
         }
 
+        //allow deletion on Android 10 or if using app-specific directory
+        boolean allowDeletion = Forge.androidVersion < 30 || GuiBase.isUsingAppDirectory();
+
         Forge.getSplashScreen().prepareForDialogs(); //ensure colors set up for showing message dialogs
 
-        boolean canIgnoreDownload = resDir.exists() && FSkin.getAllSkins() != null && !FileUtil.readFileToString(versionFile.file()).isEmpty(); //don't allow ignoring download if resource files haven't been previously loaded
-        if (mandatory && connectedToInternet)
-            canIgnoreDownload = false;
+        final boolean hasResources = advBG.exists() && FSkin.getAllSkins() != null
+                && !FileUtil.readFileToString(versionFile.file()).isEmpty();
+        final FileHandle failedFile = assetsDir.child("update-failed.txt");
+        final boolean failedDownload = failedFile.exists() && versionString.equals(FileUtil.readFileToString(failedFile.file()));
+        final boolean canIgnoreDownload = hasResources && (!mandatory || !connectedToInternet || failedDownload);
 
         if (!connectedToInternet) {
             message = "Updated resource files cannot be downloaded due to lack of internet connection.\n\n";
             if (canIgnoreDownload) {
                 message += "You can continue without this download, but you may miss out on card fixes or experience other problems.";
             } else {
-                message += "You cannot start the app since you haven't previously downloaded these files.";
+                message += "The resource files must be installed before the app can start.";
             }
             switch (SOptionPane.showOptionDialog(message, "No Internet Connection", null, ImmutableList.of("Ok"))) {
                 default: {
@@ -257,7 +263,7 @@ public class AssetsDownloader {
             message += "If you choose to ignore this download, you may miss out on card fixes or experience other problems.";
             options = downloadIgnoreExit;
         } else {
-            message += "This download is mandatory to start the app since you haven't previously downloaded these files.";
+            message += "The resource files must be installed before the app can start.";
             options = downloadExit;
         }
 
@@ -277,11 +283,44 @@ public class AssetsDownloader {
                 return;
         }
 
-        //allow deletion on Android 10 or if using app-specific directory
-        boolean allowDeletion = Forge.androidVersion < 30 || GuiBase.isUsingAppDirectory();
-        String assetURL = snapsURL + "assets.zip";
-        new GuiDownloadZipService("", "resource files", assetURL,
-                ASSETS_DIR, RES_DIR, Forge.getSplashScreen().getProgressBar(), allowDeletion).downloadAndUnzip();
+        final GuiDownloadZipService service = new GuiDownloadZipService("", "resource files", snapsURL + "assets.zip",
+                ASSETS_DIR, RES_DIR, Forge.getSplashScreen().getProgressBar(), allowDeletion);
+        final FileHandle archive = assetsDir.child("temp.zip");
+        final String zipFile = service.download(archive.name());
+        if (zipFile == null) {
+            //nothing was replaced, so keep the old version and offer the update again next launch
+            archive.delete();
+            if (hasResources) {
+                try {
+                    failedFile.writeString(versionString, false);
+                } catch (GdxRuntimeException e) {
+                    // The previous installation is still usable even if the retry marker cannot be saved.
+                    e.printStackTrace();
+                }
+            }
+            SOptionPane.showOptionDialog("Could not download the update. It will be offered again next time." +
+                    (hasResources ? "" : " Forge cannot start without these files."),
+                    "Update Failed", null, ImmutableList.of("Ok"));
+            if (hasResources) {
+                run(runnable);
+            } else {
+                Forge.isMobileAdventureMode = Forge.advStartup;
+                Forge.exitAnimation(false);
+            }
+            return;
+        }
+        // Extraction can replace files before it fails or the app is interrupted.
+        failedFile.delete();
+        final boolean canInstall = !versionFile.exists() || versionFile.delete();
+        if (!canInstall || !service.extract(zipFile) || archive.exists()) {
+            archive.delete();
+            SOptionPane.showOptionDialog("Some resource files could not be installed. " +
+                    "Check your free space and retry when you next start the app.",
+                    "Update Failed", null, ImmutableList.of("Ok"));
+            Forge.isMobileAdventureMode = Forge.advStartup;
+            Forge.exitAnimation(false);
+            return;
+        }
 
         if (allowDeletion)
             FSkinFont.deleteCachedFiles(); //delete cached font files in case any skin's .ttf file changed
@@ -294,17 +333,7 @@ public class AssetsDownloader {
 
         //save version string to file once assets finish downloading
         //so they don't need to be re-downloaded until you upgrade again
-        if (connectedToInternet) {
-            if (versionFile.exists())
-                FileUtil.writeFile(versionFile.file(), versionString);
-        }
-        //final check if temp.zip exists then extraction is not complete...
-        FileHandle check = assetsDir.child("temp.zip");
-        if (check.exists()) {
-            if (versionFile.exists())
-                versionFile.delete();
-            check.delete();
-        }
+        FileUtil.writeFile(versionFile.file(), versionString);
         // auto restart after update
         Forge.isMobileAdventureMode = Forge.advStartup;
         Forge.exitAnimation(true);
