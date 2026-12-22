@@ -140,6 +140,7 @@ public class RogueCodexScreen extends RogueScreen {
             List.of(l.getMessage("lblRogueMatchStatistics"), l.getMessage("lblRogueMatchesWon", progress.getTotalMatchesWon()),
                 l.getMessage("lblRogueMatchesLost", progress.getTotalMatchesLost())),
             List.of(l.getMessage("lblRogueMilestones"), l.getMessage("lblRogueMaxLife", progress.getMaxLifeInRun()),
+                l.getMessage("lblRogueMaxCreaturePower", progress.getMaxCreaturePowerAtMatchEnd()),
                 l.getMessage("lblRogueMaxGold", progress.getMaxGoldInRun()),
                 l.getMessage("lblRogueMaxCreatureTypes", progress.getMaxCreatureTypesInDeck()),
                 l.getMessage("lblRogueMaxArtifacts", progress.getMaxArtifactsInDeck()),

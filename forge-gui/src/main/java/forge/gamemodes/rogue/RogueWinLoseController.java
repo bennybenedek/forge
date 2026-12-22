@@ -4,6 +4,7 @@ import com.google.common.collect.ImmutableList;
 import forge.LobbyPlayer;
 import forge.game.Game;
 import forge.game.GameView;
+import forge.game.card.Card;
 import forge.game.player.Player;
 import forge.game.zone.ZoneType;
 import forge.gamemodes.rogue.RogueRun.CarryCard;
@@ -373,8 +374,9 @@ public class RogueWinLoseController {
             if (p.getLobbyPlayer() == humanLobbyPlayer) {
                 humanPlayer = p;
                 currentRun.persistMatchLife(p.getLife());
+                int maxCreaturePower = p.getCreaturesInPlay().stream().mapToInt(Card::getNetPower).max().orElse(0);
                 currentRun.setLastMatchData(new RogueRun.LastMatchData(
-                    p.getPlanarDieChaosThisGame(), p.getPlanarDiePlaneswalkThisGame()));
+                    p.getPlanarDieChaosThisGame(), p.getPlanarDiePlaneswalkThisGame(), maxCreaturePower));
                 checkCarryCardSurvival(p);
             } else {
                 planeboundPlayers.add(p);

@@ -21,6 +21,12 @@ public enum RogueStats {
             p.updateStat(this, evaluate(run, p), run);
         }
     },
+    MAX_CREATURE_POWER("MaxCreaturePower", "Have a creature with %s+ power on the battlefield at the end of a match.") {
+        @Override public int evaluate(RogueRun run, RogueMetaProgress p) { return run.getLastMatchData().maxCreaturePower(); }
+        @Override public void onMatchCompleted(RogueRun run, RogueMetaProgress p, boolean won) {
+            p.updateStat(this, evaluate(run, p), run);
+        }
+    },
     MAX_GOLD("MaxGold", "Earn %s gold in a run.") {
         @Override public int evaluate(RogueRun run, RogueMetaProgress p) { return run.getCurrentGold(); }
         @Override public void onMatchCompleted(RogueRun run, RogueMetaProgress p, boolean won) {
