@@ -3,3 +3,14 @@ forge-lda/
 forge-gui-ios/
 .github/workflows/ios-build-ipa.yml
 .github/workflows/ios-compat-gate.yml
+
+# Shared Adventure assets. The scripts handle plane directories separately.
+forge-gui/res/adventure/common/decks/
+forge-gui/res/adventure/common/music/
+forge-gui/res/adventure/common/maps/tileset/buildings.xcf
+forge-gui/res/adventure/common/maps/tileset/items.xcf
+forge-gui/res/adventure/common/maps/tileset/main.xcf
+forge-gui/res/adventure/common/maps/tileset/phyrexia/Phyrexian_Buildings.xcf
+forge-gui/res/adventure/common/maps/tileset/phyrexia/phyrexiantiles.xcf
+forge-gui/res/adventure/common/world/sprites/mapsprites.xcf
+forge-gui/res/adventure/common/world/tilesets/autotiles.xcf

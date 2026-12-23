@@ -217,23 +217,53 @@ jobs:
           compgen -G 'release-artifacts/*.tar.bz2' > /dev/null
           ls -lh release-artifacts/
 
-      - name: Check standalone desktop archive
+      - name: Check standalone desktop and Android archives
         if: github.ref == 'refs/heads/rogueCommander'
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          from subprocess import check_output
+          from zipfile import ZipFile
           import tarfile
+
+          # The index passed check-standalone.ps1 before signing. Reject stale or
+          # reintroduced files in either package without duplicating its exclusions.
+          root = Path('res/adventure')
+          tracked = check_output(['git', 'ls-files', '-z', '--', 'forge-gui/res/adventure/'])
+          allowed = {Path(name).relative_to('forge-gui') for name in tracked.decode().split('\0') if name}
+          required_assets = {root / name for name in (
+              'Shandalar/forge-adventure.png', 'common/config.json', 'common/skin/ui_skin.json',
+              'common/sprites/items.atlas', 'common/maps/tileset/buildings.png',
+              'common/ui/title_bg.png', 'common/ui/title_bg_portrait.png')}
+
+          def check_assets(archive, files):
+              missing = required_assets.copy()
+              for path, size in files:
+                  if path.is_relative_to(root) and path not in allowed:
+                      raise SystemExit(f'Unexpected Adventure file in {archive}: {path}')
+                  if size:
+                      missing.discard(path)
+              if missing:
+                  raise SystemExit(f'Missing or empty files in {archive}: {sorted(map(str, missing))}')
+
+          assets = Path('release-artifacts/assets.zip')
+          with ZipFile(assets) as bundle:
+              check_assets(assets, ((Path(e.filename), e.file_size) for e in bundle.infolist() if not e.is_dir()))
 
           archive, = Path('release-artifacts').glob('*.tar.bz2')
           required = {'build.txt'} | {f'{name}.{ext}' for name in ('forge', 'forge-adventure')
                                        for ext in ('exe', 'cmd', 'sh', 'command')}
+          adventure_files = []
           with tarfile.open(archive, 'r|bz2') as bundle:
               for entry in bundle:
                   path = Path(entry.name)
                   if path.name.startswith('adventure-editor') or path.name == 'gdx-particle-editor.jar':
                       raise SystemExit(f'Unexpected editor file in {archive}: {path}')
+                  if entry.isfile() and path.is_relative_to(root):
+                      adventure_files.append((path, entry.size))
                   if entry.isfile() and entry.size:
                       required.discard(str(path))
+          check_assets(archive, adventure_files)
           if required:
               raise SystemExit(f'Missing or empty files in {archive}: {sorted(required)}')
           PY

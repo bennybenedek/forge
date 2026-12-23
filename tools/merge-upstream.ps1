@@ -4,6 +4,7 @@ $PSNativeCommandUseErrorActionPreference = $false
 . "$PSScriptRoot/check-standalone.ps1"
 
 function Test-ExcludedPath([string]$path) {
+    if (Test-ExcludedPlanePath $path) { return $true }
     foreach ($rule in $rules) {
         if ($path -ceq $rule -or ($rule.EndsWith('/') -and $path.StartsWith($rule, [StringComparison]::Ordinal))) {
             return $true
@@ -79,6 +80,18 @@ try {
         # Preflight verified that none of these tracked paths existed on our side.
         # git rm also clears unmerged index entries left by modify/delete conflicts.
         Invoke-StandaloneGit --literal-pathspecs rm -r -q -f -- $rule
+    }
+    $planePaths = @(Get-ExcludedPlanePaths)
+    if ($planePaths.Count) {
+        Write-Host "Excluding Adventure plane content ($($planePaths.Count) paths)"
+        # A new plane can exceed the Windows command line limit. Pass exact paths to Git.
+        $pathFile = [IO.Path]::GetTempFileName()
+        try {
+            [IO.File]::WriteAllText($pathFile, ($planePaths -join [char]0))
+            Invoke-StandaloneGit --literal-pathspecs rm -q -f --pathspec-from-file=$pathFile --pathspec-file-nul
+        } finally {
+            Remove-Item -LiteralPath $pathFile
+        }
     }
     Assert-StandaloneTree
     Write-Host 'Review the staged changes and commit the merge manually.'

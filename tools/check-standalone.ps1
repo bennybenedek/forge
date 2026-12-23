@@ -1,6 +1,10 @@
 #Requires -Version 7.0
 $ErrorActionPreference = 'Stop'
 
+# Config needs a plane directory on first launch, even for the Rogue mobile UI.
+$adventureRoot = 'forge-gui/res/adventure/'
+$planeImage = "${adventureRoot}Shandalar/forge-adventure.png"
+
 function Invoke-StandaloneGit {
     $result = git @args
     if ($LASTEXITCODE -ne 0) {
@@ -21,6 +25,19 @@ function Get-StandaloneExclusions {
     }
 }
 
+function Test-ExcludedPlanePath([string]$path) {
+    if (!$path.StartsWith($adventureRoot, [StringComparison]::Ordinal)) { return $false }
+    $relative = $path.Substring($adventureRoot.Length)
+    return $relative.Contains('/') -and !$relative.StartsWith('common/', [StringComparison]::Ordinal) -and $path -cne $planeImage
+}
+
+function Get-ExcludedPlanePaths {
+    $files = Invoke-StandaloneGit ls-files --deduplicate -z -- $adventureRoot
+    foreach ($path in ($files -join "`n").Split([char]0)) {
+        if (Test-ExcludedPlanePath $path) { $path }
+    }
+}
+
 function Assert-StandaloneTree {
     $unmerged = Invoke-StandaloneGit diff --name-only --diff-filter=U
     if ($unmerged) {
@@ -30,6 +47,11 @@ function Assert-StandaloneTree {
     if (!$rules.Count) { throw 'The standalone exclusion list is empty.' }
 
     $violations = @(Invoke-StandaloneGit --literal-pathspecs ls-files -- @rules)
+    $violations += @(Get-ExcludedPlanePaths)
+    if (!(Invoke-StandaloneGit --literal-pathspecs ls-files -- $planeImage) -or
+        [long](Invoke-StandaloneGit cat-file -s ":$planeImage") -eq 0) {
+        $violations += "Missing or empty default plane image: $planeImage"
+    }
     foreach ($path in 'pom.xml', 'forge-installer/pom.xml', 'forge-installer/libs/install.xml') {
         # Inspect the staged XML, including attributes in the installer filesets.
         [xml]$xml = (Invoke-StandaloneGit show ":$path") -join "`n"
