@@ -318,7 +318,7 @@ public class RogueFlowTest extends AITest {
         RogueWinLoseController result = fight(false, 0);
         RogueMetaProgress progress = RogueMetaProgress.getInstance();
         int level = progress.getNPCLevel(NPC.NARSET.id);
-        run.setLastMatchData(new RogueRun.LastMatchData(1, 0));
+        run.setLastMatchData(new RogueRun.LastMatchData(1, 0, 0));
 
         flow.resultLeft(result, false);
 

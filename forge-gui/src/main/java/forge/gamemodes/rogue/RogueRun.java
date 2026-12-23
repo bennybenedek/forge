@@ -81,8 +81,8 @@ public class RogueRun {
     private RogueRunTimer runTimer;             // Active play time for this run
 
     /** Transient snapshot of data from the most recent match. */
-    public record LastMatchData(int chaosCount, int planeswalkCount) {
-        public static final LastMatchData EMPTY = new LastMatchData(0, 0);
+    public record LastMatchData(int chaosCount, int planeswalkCount, int maxCreaturePower) {
+        public static final LastMatchData EMPTY = new LastMatchData(0, 0, 0);
     }
 
     /** Type of card carried between matches in the command zone. */

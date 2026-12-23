@@ -140,6 +140,7 @@ public enum VSubmenuRogueCodex implements IVSubmenu<CSubmenuRogueCodex> {
   private final FLabel lblMatchesWon = new FLabel.Builder().text(localizer.getMessage("lblRogueMatchesWon", 0)).fontSize(14).build();
   private final FLabel lblMatchesLost = new FLabel.Builder().text(localizer.getMessage("lblRogueMatchesLost", 0)).fontSize(14).build();
   private final FLabel lblMaxLife = new FLabel.Builder().text(localizer.getMessage("lblRogueMaxLife", 0)).fontSize(14).build();
+  private final FLabel lblMaxCreaturePower = new FLabel.Builder().text(localizer.getMessage("lblRogueMaxCreaturePower", 0)).fontSize(14).build();
   private final FLabel lblMaxGold = new FLabel.Builder().text(localizer.getMessage("lblRogueMaxGold", 0)).fontSize(14).build();
   private final FLabel lblMaxCreatureTypes = new FLabel.Builder().text(localizer.getMessage("lblRogueMaxCreatureTypes", 0)).fontSize(14).build();
   private final FLabel lblMaxArtifacts = new FLabel.Builder().text(localizer.getMessage("lblRogueMaxArtifacts", 0)).fontSize(14).build();
@@ -188,6 +189,7 @@ public enum VSubmenuRogueCodex implements IVSubmenu<CSubmenuRogueCodex> {
     lblMatchesWon.setText(localizer.getMessage("lblRogueMatchesWon", progress.getTotalMatchesWon()));
     lblMatchesLost.setText(localizer.getMessage("lblRogueMatchesLost", progress.getTotalMatchesLost()));
     lblMaxLife.setText(localizer.getMessage("lblRogueMaxLife", progress.getMaxLifeInRun()));
+    lblMaxCreaturePower.setText(localizer.getMessage("lblRogueMaxCreaturePower", progress.getMaxCreaturePowerAtMatchEnd()));
     lblMaxGold.setText(localizer.getMessage("lblRogueMaxGold", progress.getMaxGoldInRun()));
     lblMaxCreatureTypes.setText(localizer.getMessage("lblRogueMaxCreatureTypes", progress.getMaxCreatureTypesInDeck()));
     lblMaxArtifacts.setText(localizer.getMessage("lblRogueMaxArtifacts", progress.getMaxArtifactsInDeck()));
@@ -447,6 +449,7 @@ public enum VSubmenuRogueCodex implements IVSubmenu<CSubmenuRogueCodex> {
 
     addSectionLabel(panel, localizer.getMessage("lblRogueMilestones"));
     panel.add(lblMaxLife);
+    panel.add(lblMaxCreaturePower);
     panel.add(lblMaxGold);
     panel.add(lblMaxCreatureTypes);
     panel.add(lblMaxArtifacts);
