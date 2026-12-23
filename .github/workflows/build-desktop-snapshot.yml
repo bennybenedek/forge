@@ -233,7 +233,9 @@ jobs:
           allowed = {Path(name).relative_to('forge-gui') for name in tracked.decode().split('\0') if name}
           required_assets = {root / name for name in (
               'Shandalar/forge-adventure.png', 'common/config.json', 'common/skin/ui_skin.json',
-              'common/sprites/items.atlas', 'common/maps/tileset/buildings.png',
+              'common/skin/ui_skin.atlas', 'common/skin/ui_skin.png',
+              'common/skin/LanaPixel.fnt', 'common/skin/LanaPixel.png',
+              'common/sprites/items.atlas', 'common/sprites/items.png', 'common/maps/tileset/buildings.png',
               'common/ui/title_bg.png', 'common/ui/title_bg_portrait.png')}
 
           def check_assets(archive, files):
