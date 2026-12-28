@@ -72,14 +72,27 @@ public final class TextHelper {
 
     /**
      * The text of the parts together is what {@link #stripPreviewMarkers} gives, without the asterisks of a
-     * {@code **name**} mark. Such a mark is a card part when the name is the display name of the effect card, and
-     * plain text otherwise. effectCardReference may be null.
+     * {@code **name**} mark. A name links to the effect card first, then to a unique hidden card reference
+     * with the same display name. Otherwise it stays plain text. effectCardReference may be null.
      */
     public static List<Part> parts(String raw, String effectCardReference) {
         String effectCardName = extractEffectCardDisplayNameFromReference(effectCardReference);
         List<Part> parts = new ArrayList<>();
         if (raw == null || raw.isEmpty()) {
             return parts;
+        }
+
+        // Hidden references can follow their names. Leave ambiguous names without a usable token.
+        LinkedHashMap<String, String> hiddenCards = new LinkedHashMap<>();
+        if (raw.contains("![[")) {
+            Matcher cards = CARD_MARKER_PATTERN.matcher(raw);
+            while (cards.find()) {
+                if (cards.group(CARD_HIDDEN_GROUP) != null) {
+                    String token = cards.group(CARD_TOKEN_GROUP).trim();
+                    hiddenCards.merge(extractEffectCardDisplayNameFromReference(token), token,
+                        (first, next) -> first.equals(next) ? first : "");
+                }
+            }
         }
 
         // The gap a hidden reference leaves is closed with the text on both sides, so its part comes before that text
@@ -95,6 +108,10 @@ public final class TextHelper {
                 String name = emphasis.trim();
                 String reference = name.equals(effectCardName) && resolveCard(effectCardReference) != null
                     ? effectCardReference : null;
+                if (reference == null) {
+                    String hidden = hiddenCards.get(name);
+                    reference = resolveCard(hidden) != null ? hidden : null;
+                }
                 if (reference == null) {
                     text.append(emphasis);
                     continue;
