@@ -110,7 +110,7 @@ public enum EventEffect implements RogueEffect {
         }
     },
     AMONG_MURDERERS_CONFESS("among_murderers_confess", "Confess",
-        TRAIT_GAIN_DESCRIPTION,
+        GAIN_TRAIT_DESCRIPTION,
         EffectType.ONESHOT, "Event Trait - Confession") {
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
@@ -214,7 +214,7 @@ public enum EventEffect implements RogueEffect {
         }
     },
     BREAKING_OLD_LAWS_PARTNER_UP("breaking_the_old_laws_partner_up", "Partner Up",
-        "Lose 4 {{Max. Life}}. " + TRAIT_GAIN_DESCRIPTION + " Choose 1 out of 20 Partners "
+        "Lose 4 {{Max. Life}}. " + GAIN_TRAIT_DESCRIPTION + " Choose 1 out of 20 Partners "
             + "for your commander.",
         EffectType.ONESHOT, "Event Trait - Partnership") {
         @Override
@@ -303,7 +303,7 @@ public enum EventEffect implements RogueEffect {
         }
     },
     BURROWED_FREE("burrowed_free", "Free",
-        "Gain a random {{Wound}}. Gain 3 random legendary Woodland {{Fellow}}s.",
+        GAIN_WOUND_DESCRIPTION + " Gain 3 random legendary Woodland {{Fellow}}s.",
         EffectType.ONESHOT, null) {
         @Override
         public Predicate<PaperCard> getDBCardsFilter() {
@@ -407,7 +407,7 @@ public enum EventEffect implements RogueEffect {
         }
     },
     CROOKED_COUNSEL_RING("crooked_counsel_ring", "Keep to your own path",
-        "Lose 5 Life. Gain the legendary artifact {{Item}} %s.",
+        "Lose 5 Life. " + GAIN_ITEM_DESCRIPTION,
         EffectType.ONESHOT, "The One Ring|LTR|2") {
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
@@ -427,8 +427,8 @@ public enum EventEffect implements RogueEffect {
         }
     },
     CROOKED_COUNSEL_NAZGUL("crooked_counsel_nazgul", "Join with the dark lord",
-        "Remove 9 random creatures from your deck. When you do, add 9 copies of [[Nazgûl]] to your deck.",
-        EffectType.ONESHOT, null) {
+        "Remove 9 random creatures from your deck. When you do, add 9 copies of %s to your deck.",
+        EffectType.ONESHOT, null, "Nazgûl") {
 
         @Override
         public Predicate<PaperCard> getDeckCardFilter() {
@@ -437,7 +437,8 @@ public enum EventEffect implements RogueEffect {
 
         @Override
         public Predicate<PaperCard> getDBCardsFilter() {
-            return card -> card.getRules().getName().equals("Nazgûl");
+            String name = TextHelper.extractCardNameFromReference(getCardReferences().get(0));
+            return card -> card.getRules().getName().equals(name);
         }
 
         @Override
@@ -449,7 +450,7 @@ public enum EventEffect implements RogueEffect {
         @Override
         public boolean isChoiceAvailable(RogueRun run) {
             return run.getSelectableDeckCards(getDeckCardFilter()).size() >= 9
-                && run.canAddCardToDeck(RogueConfig.getCard("Nazgûl", null, null));
+                && run.canAddCardToDeck(RogueEffect.resolveCardReference(getCardReferences().get(0)));
         }
 
         @Override
@@ -457,7 +458,8 @@ public enum EventEffect implements RogueEffect {
             if (run.getSelectableDeckCards(getDeckCardFilter()).size() < 9) {
                 return "You need at least 9 creatures in your deck.";
             }
-            return isChoiceAvailable(run) ? null : "Your commander or deck does not allow Nazgûl.";
+            return isChoiceAvailable(run) ? null : "Your commander or deck does not allow "
+                + TextHelper.extractCardNameFromReference(getCardReferences().get(0)) + ".";
         }
     },
     DISTORTION_EMBRACE("distortion_embrace", "Distortion - Embrace",
@@ -481,7 +483,7 @@ public enum EventEffect implements RogueEffect {
         }
     },
     DISTORTION_ENDURE("distortion_endure", "Distorted Reality",
-        TRAIT_GAIN_DESCRIPTION + "!{{Gold}} !{{Card Reward}}",
+        GAIN_TRAIT_DESCRIPTION + "!{{Gold}} !{{Card Reward}}",
         EffectType.CONSUME, "Event Trait - Distorted Reality") {
         @Override
         public int getChargesForRank(int rank) { return 2; }
@@ -538,8 +540,7 @@ public enum EventEffect implements RogueEffect {
         }
     },
     ETERNAL_CRUSADE_JOIN_SPACE_MARINES("eternal_crusade_join_space_marines", "Join Space Marines",
-        "All future {{Planebound}}s gain 2 additional instances of {{Wrathful}}. Gain the {{Trait}} "
-            + "%s.",
+        "All future {{Planebound}}s gain 2 additional instances of {{Wrathful}}. " + GAIN_TRAIT_DESCRIPTION,
         EffectType.ONESHOT, "Event Trait - Codex Astartes") {
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
@@ -558,8 +559,8 @@ public enum EventEffect implements RogueEffect {
         }
     },
     ETERNAL_CRUSADE_OFFER_SACRIFICE("eternal_crusade_offer_sacrifice", "Offer Sacrifice",
-        "Choose 3 creatures to remove from your deck. When you do, gain the legendary {{Item}} [[The Golden Throne|40K|1]].",
-        EffectType.ONESHOT, null) {
+        "Choose 3 creatures to remove from your deck. When you do, gain the {{Item}} %s.",
+        EffectType.ONESHOT, null, "The Golden Throne|40K|1") {
         @Override
         public Predicate<PaperCard> getDeckCardFilter() {
             return PaperCardPredicates.fromRules(CardRulesPredicates.IS_CREATURE);
@@ -567,7 +568,7 @@ public enum EventEffect implements RogueEffect {
 
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
-            PaperCard goldenThrone = RogueConfig.getCard("The Golden Throne", "40K", 1);
+            PaperCard goldenThrone = RogueEffect.resolveCardReference(getCardReferences().get(0));
             selectCardsFromDeck(run, ctx, getDeckCardFilter(), 3, 3, null,
                 goldenThrone == null ? null
                     : new EffectResultContext.CarryCardReward(goldenThrone, CarryCardType.ITEM, getId()));
@@ -575,7 +576,7 @@ public enum EventEffect implements RogueEffect {
 
         @Override
         public boolean isChoiceAvailable(RogueRun run) {
-            PaperCard goldenThrone = RogueConfig.getCard("The Golden Throne", "40K", 1);
+            PaperCard goldenThrone = RogueEffect.resolveCardReference(getCardReferences().get(0));
             return run.getSelectableDeckCards(getDeckCardFilter()).size() >= 3
                 && run.canAddCardAsCarryCard(goldenThrone);
         }
@@ -585,9 +586,10 @@ public enum EventEffect implements RogueEffect {
             if (run.getSelectableDeckCards(getDeckCardFilter()).size() < 3) {
                 return "You need at least 3 creatures in your deck.";
             }
-            PaperCard goldenThrone = RogueConfig.getCard("The Golden Throne", "40K", 1);
+            PaperCard goldenThrone = RogueEffect.resolveCardReference(getCardReferences().get(0));
             return run.canAddCardAsCarryCard(goldenThrone) ? null
-                : "You already have The Golden Throne in your deck or as an active Item.";
+                : "You already have " + TextHelper.extractCardNameFromReference(getCardReferences().get(0))
+                    + " in your deck or as an active Item.";
         }
     },
     FINAL_PREPARATIONS_LEARN_SUMMONING("final_preparations_learn_summoning", "Learn Summoning",
@@ -656,8 +658,10 @@ public enum EventEffect implements RogueEffect {
             triggerCustomBazaar(ctx, "Gamechanger Shop", gamechangerCards, priceOverrides);
         }
     },
-    GROUND_ZERO_SPECIAL("ground_zero_special", "You're S.P.E.C.I.A.L.", "Add all 7 **Bobblehead** artifacts to your deck. ![[Charisma Bobblehead|PIP|1]] ![[Intelligence Bobblehead|PIP|1]] ![[Strength Bobblehead|PIP|1]]",
-        EffectType.ONESHOT, null) {
+    GROUND_ZERO_SPECIAL("ground_zero_special", "You're S.P.E.C.I.A.L.",
+        "Add all 7 **Bobblehead** artifacts to your deck.",
+        EffectType.ONESHOT, null,
+        "Charisma Bobblehead|PIP|1", "Intelligence Bobblehead|PIP|1", "Strength Bobblehead|PIP|1") {
         @Override
         public Predicate<PaperCard> getDBCardsFilter() {
             return PaperCardPredicates.fromRules(
@@ -666,18 +670,15 @@ public enum EventEffect implements RogueEffect {
 
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
-            String setCode = "PIP";
-            int artIndex = 1;
-
-            addCardsToDeck(run, ctx, getDBCardsFilter(), null, null, ImmutableList.of(
-                new CardReference("Agility Bobblehead", setCode, artIndex),
-                new CardReference("Charisma Bobblehead", setCode, artIndex),
-                new CardReference("Endurance Bobblehead", setCode, artIndex),
-                new CardReference("Intelligence Bobblehead", setCode, artIndex),
-                new CardReference("Luck Bobblehead", setCode, artIndex),
-                new CardReference("Perception Bobblehead", setCode, artIndex),
-                new CardReference("Strength Bobblehead", setCode, artIndex)
-            ));
+            List<CardReference> prints = new ArrayList<>();
+            for (String token : getCardReferences()) {
+                prints.add(TextHelper.parseCardReference(token));
+            }
+            prints.add(new CardReference("Agility Bobblehead", "PIP", 1));
+            prints.add(new CardReference("Endurance Bobblehead", "PIP", 1));
+            prints.add(new CardReference("Luck Bobblehead", "PIP", 1));
+            prints.add(new CardReference("Perception Bobblehead", "PIP", 1));
+            addCardsToDeck(run, ctx, getDBCardsFilter(), null, null, prints);
         }
     },
     GROUND_ZERO_REPAIR("ground_zero_repair", "Use Workbench",
@@ -919,7 +920,7 @@ public enum EventEffect implements RogueEffect {
         }
     },
     LOST_NOT_FORGOTTEN_VENTURE_DEEPER("lost_not_forgotten_venture_deeper", "Venture deeper",
-        "Roll a d20.\n1: Trap - Gain a random {{Wound}}.\n2-9: Enemies - Fight a random {{Planebound}} on a random Plane.\n10-19: Find Loot - Gain the {{Item}} %s.\n20: Find Treasure Vault - Gain 20 {{Gold}} and find a {{Chest}}.",
+        "Roll a d20.\n1: Trap - Gain a random {{Wound}}.\n2-9: Enemies - Fight a random {{Planebound}} on a random Plane.\n10-19: Find Loot - " + GAIN_ITEM_DESCRIPTION + "\n20: Find Treasure Vault - Gain 20 {{Gold}} and find a {{Chest}}.",
         EffectType.ONESHOT, "Treasure Chest") {
 
         @Override
@@ -957,7 +958,7 @@ public enum EventEffect implements RogueEffect {
         }
     },
     LOST_PERSIST("lost_weakened", "Lost Connection - Commander Weakened",
-        TRAIT_GAIN_DESCRIPTION,
+        GAIN_TRAIT_DESCRIPTION,
         EffectType.PERMANENT, "Event Trait - Commander Weakened") {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
@@ -1002,7 +1003,7 @@ public enum EventEffect implements RogueEffect {
         }
     },
     NEON_LID_NINJA("neon_lid_ninja", "Path of the Ninja",
-        "Lose 6 {{Max. Life}}. " + TRAIT_GAIN_DESCRIPTION,
+        "Lose 6 {{Max. Life}}. " + GAIN_TRAIT_DESCRIPTION,
         EffectType.ONESHOT, "Event Trait - Ninjutsu Mastery") {
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
@@ -1112,7 +1113,7 @@ public enum EventEffect implements RogueEffect {
         }
     },
     PLANAR_RIFT_BOOST("planar_rift_boost", "Planar Rift - Commander Boost",
-        TRAIT_GAIN_DESCRIPTION,
+        GAIN_TRAIT_DESCRIPTION,
         EffectType.ONESHOT, "Event Trait - Commander Boost") {
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
@@ -1158,7 +1159,7 @@ public enum EventEffect implements RogueEffect {
         }
     },
     STREET_OF_CONCEALMENT_ACCEPT("street_of_concealment_accept", ACCEPT,
-        TRAIT_GAIN_DESCRIPTION,
+        GAIN_TRAIT_DESCRIPTION,
         EffectType.ONESHOT, "Event Trait - Concealment") {
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
@@ -1171,7 +1172,7 @@ public enum EventEffect implements RogueEffect {
         }
     },
     STREET_OF_GREED_ACCEPT("street_of_greed_accept", ACCEPT,
-        "Gain 666 {{Gold}}. " + TRAIT_GAIN_DESCRIPTION + " You cannot gain Life during the Run in any way.",
+        "Gain 666 {{Gold}}. " + GAIN_TRAIT_DESCRIPTION + " You cannot gain Life during the Run in any way.",
         EffectType.ONESHOT, "Event Trait - Greed") {
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
@@ -1190,7 +1191,7 @@ public enum EventEffect implements RogueEffect {
         }
     },
     STREET_OF_FORCEFULNESS_ACCEPT("street_of_forcefulness_accept", ACCEPT,
-        TRAIT_GAIN_DESCRIPTION,
+        GAIN_TRAIT_DESCRIPTION,
         EffectType.ONESHOT, "Event Trait - Forcefulness") {
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
@@ -1209,7 +1210,7 @@ public enum EventEffect implements RogueEffect {
             triggerSanctum(ctx);
         }
     },
-    THORNS_ENDURE("thorns_endure", "Gain Wound", "Gain a random {{Wound}}.",
+    THORNS_ENDURE("thorns_endure", "Gain Wound", GAIN_WOUND_DESCRIPTION,
             EffectType.ONESHOT, null) {
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
@@ -1227,7 +1228,7 @@ public enum EventEffect implements RogueEffect {
         }
     },
     TRAPPED_IN_THE_LAIR_EXAMINE("trapped_in_the_lair_examine", "Examine",
-        "Lose 4 {{Max. Life}}. "  + TRAIT_GAIN_DESCRIPTION,
+        "Lose 4 {{Max. Life}}. "  + GAIN_TRAIT_DESCRIPTION,
         EffectType.ONESHOT, "Event Trait - Mutagen") {
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
@@ -1251,7 +1252,7 @@ public enum EventEffect implements RogueEffect {
         }
     },
     TRAPPED_IN_THE_LAIR_SLAY("trapped_in_the_lair_slay", "Slay",
-        "Gain a random {{Wound}}. Gain 3 random Food {{Item}}s.",
+        GAIN_WOUND_DESCRIPTION + " Gain 3 random Food {{Item}}s.",
         EffectType.ONESHOT, null) {
         @Override
         public Predicate<PaperCard> getDBCardsFilter() {
@@ -1289,19 +1290,22 @@ public enum EventEffect implements RogueEffect {
     private final EffectType effectType;
     private final int goldCost;
     private final String effectCardReference;
+    private final List<String> cardReferences;
+
     EventEffect(String id, String displayName, String description, EffectType effectType,
-                String effectCardReference) {
-        this(id, displayName, description, effectType, 0, effectCardReference);
+                String effectCardReference, String... cardReferences) {
+        this(id, displayName, description, effectType, 0, effectCardReference, cardReferences);
     }
 
     EventEffect(String id, String displayName, String description, EffectType effectType, int goldCost,
-                String effectCardReference) {
+                String effectCardReference, String... cardReferences) {
         this.id = id;
         this.displayName = displayName;
         this.description = description;
         this.effectType = effectType;
         this.goldCost = goldCost;
         this.effectCardReference = effectCardReference;
+        this.cardReferences = ImmutableList.copyOf(cardReferences);
     }
 
     @Override
@@ -1321,6 +1325,9 @@ public enum EventEffect implements RogueEffect {
 
     @Override
     public String getEffectCardReference() { return effectCardReference; }
+
+    @Override
+    public List<String> getCardReferences() { return cardReferences; }
 
     public int getGoldCost() { return goldCost; }
 

@@ -2,9 +2,9 @@ package forge.gamemodes.rogue.effect;
 
 import com.google.common.collect.ImmutableList;
 import forge.game.player.RegisteredPlayer;
-import forge.gamemodes.rogue.RogueConfig;
 import forge.gamemodes.rogue.RogueRun;
 import forge.gamemodes.rogue.RogueRun.CarryCardType;
+import forge.gamemodes.rogue.TextHelper;
 import forge.gamemodes.rogue.npc.NPC;
 import forge.item.PaperCard;
 import forge.item.PaperCardPredicates;
@@ -22,17 +22,24 @@ public enum NPCEffect implements RogueEffect {
 
     // Henzie effects
     HENZIE_CONTAINMENT("npc_henzie_containment", "Henzie's Containment",
-        "Gain the {{Item}} [[Mana Vault|2X2|2]] and the {{Fellow}} [[Emrakul, the Aeons Torn|2X2|2]].", NPC.HENZIE,
-        EffectType.ONESHOT, null) {
+        "Gain the {{Item}} [[%s]] and the {{Fellow}} [[%s]].", NPC.HENZIE,
+        EffectType.ONESHOT, null, "Mana Vault|2X2|2", "Emrakul, the Aeons Torn|2X2|2") {
+        @Override
+        public String formatEffectCardDescription(String description) {
+            if (getCardReferences().size() != 2) {
+                throw new IllegalStateException("Expected an Item and a Fellow for " + getId());
+            }
+            return String.format(description, getCardReferences().toArray());
+        }
+
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
-            addCarryCards(run, ctx, ImmutableList.of("Mana Vault|2X2|2", "Emrakul, the Aeons Torn|2X2|2"),
-                CarryCardType.ITEM);
+            addCarryCards(run, ctx, getCardReferences(), CarryCardType.ITEM);
         }
 
         @Override
         public boolean isChoiceAvailable(RogueRun run) {
-            return canAddAllCarryCards(run, ImmutableList.of("Mana Vault", "Emrakul, the Aeons Torn"));
+            return canAddAllCarryCards(run, getReferencedCardNames());
         }
     },
     HENZIE_CONTRABAND("npc_henzie_contraband", "Henzie's Contraband",
@@ -50,7 +57,7 @@ public enum NPCEffect implements RogueEffect {
         }
     },
     HENZIE_PRECIOUS("npc_henzie_precious", "Henzie's Precious",
-        ITEM_GAIN_DESCRIPTION, NPC.HENZIE,
+        GAIN_ITEM_DESCRIPTION, NPC.HENZIE,
         EffectType.ONESHOT, "The One Ring|LTR|3") {
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
@@ -98,23 +105,21 @@ public enum NPCEffect implements RogueEffect {
         }
     },
     HENZIE_CHERISHED("npc_henzie_cherished", "Henzie's Cherished",
-        "Add [[Mana Crypt|2XM|2]] and [[Ugin, the Spirit Dragon|M21|2]] to your deck.", NPC.HENZIE,
-        EffectType.ONESHOT, null) {
+        ADD_CARDS_DESCRIPTION, NPC.HENZIE,
+        EffectType.ONESHOT, null, "Mana Crypt|2XM|2", "Ugin, the Spirit Dragon|M21|2") {
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
-            addCardsToDeck(run, ctx, ImmutableList.of("Mana Crypt|2XM|2", "Ugin, the Spirit Dragon|M21|2"));
+            addCardsToDeck(run, ctx, getCardReferences());
         }
 
         @Override
         public boolean isChoiceAvailable(RogueRun run) {
-            PaperCard manaCrypt = RogueConfig.getCard("Mana Crypt", null, null);
-            PaperCard ugin = RogueConfig.getCard("Ugin, the Spirit Dragon", null, null);
-            return run.canAddCardToDeck(manaCrypt) || run.canAddCardToDeck(ugin);
+            return canAddAnyCardToDeck(run, getReferencedCardNames());
         }
     },
     HENZIE_CITY("npc_henzie_city", "Henzie's City",
-        TRAIT_GAIN_DESCRIPTION + " Gain a random {{Wound}}. ![[City of Brass|2X2|1]]", NPC.HENZIE,
-        EffectType.PERMANENT, "Henzie Trait - Henzie's City") {
+        GAIN_TRAIT_DESCRIPTION + " " + GAIN_WOUND_DESCRIPTION, NPC.HENZIE,
+        EffectType.PERMANENT, "Henzie Trait - Henzie's City", "City of Brass|2X2|1") {
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
             gainWound(run, ctx);
@@ -123,17 +128,17 @@ public enum NPCEffect implements RogueEffect {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
             addEffectCardToCommandZone(human);
-            RogueEffect.addCardToBattlefield("City of Brass|2X2|1", human);
+            RogueEffect.addCardToBattlefield(getCardReferences().get(0), human);
         }
 
         @Override
         public List<String> getDuplicateProtectedCardReferences() {
-            return ImmutableList.of("City of Brass|2X2|1");
+            return getCardReferences();
         }
     },
     HENZIE_FIELD("npc_henzie_field", "Henzie's Field",
-        TRAIT_GAIN_DESCRIPTION + " Gain a random {{Wound}}. ![[Field of the Dead|M20|1]]", NPC.HENZIE,
-        EffectType.PERMANENT, "Henzie Trait - Henzie's Field") {
+        GAIN_TRAIT_DESCRIPTION + " " + GAIN_WOUND_DESCRIPTION, NPC.HENZIE,
+        EffectType.PERMANENT, "Henzie Trait - Henzie's Field", "Field of the Dead|M20|1") {
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
             gainWound(run, ctx);
@@ -142,16 +147,16 @@ public enum NPCEffect implements RogueEffect {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
             addEffectCardToCommandZone(human);
-            RogueEffect.addCardToBattlefield("Field of the Dead|M20|1", human);
+            RogueEffect.addCardToBattlefield(getCardReferences().get(0), human);
         }
 
         @Override
         public List<String> getDuplicateProtectedCardReferences() {
-            return ImmutableList.of("Field of the Dead|M20|1");
+            return getCardReferences();
         }
     },
     HENZIE_DRAMATIC_ENTRANCE("npc_henzie_dramatic_entrance", "Dramatic Entrance",
-        TRAIT_GAIN_DESCRIPTION, NPC.HENZIE,
+        GAIN_TRAIT_DESCRIPTION, NPC.HENZIE,
         EffectType.PERMANENT, "Henzie Trait - Dramatic Entrance") {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
@@ -159,7 +164,7 @@ public enum NPCEffect implements RogueEffect {
         }
     },
     HENZIE_STREET_SMART("npc_henzie_street_smart", "Street Smart",
-        TRAIT_GAIN_DESCRIPTION, NPC.HENZIE,
+        GAIN_TRAIT_DESCRIPTION, NPC.HENZIE,
         EffectType.PERMANENT, "Henzie Trait - Street Smart") {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
@@ -167,7 +172,7 @@ public enum NPCEffect implements RogueEffect {
         }
     },
     HENZIE_SO_MODERATE("npc_henzie_so_moderate", "So Moderate",
-        TRAIT_GAIN_DESCRIPTION, NPC.HENZIE,
+        GAIN_TRAIT_DESCRIPTION, NPC.HENZIE,
         EffectType.PERMANENT, "Henzie Trait - So Moderate") {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
@@ -175,8 +180,8 @@ public enum NPCEffect implements RogueEffect {
         }
     },
     HENZIE_TOMB("npc_henzie_tomb", "Henzie's Tomb",
-        TRAIT_GAIN_DESCRIPTION + " Gain a random {{Wound}}. ![[Ancient Tomb|UMA|1]]", NPC.HENZIE,
-        EffectType.PERMANENT, "Henzie Trait - Henzie's Tomb") {
+        GAIN_TRAIT_DESCRIPTION + " " + GAIN_WOUND_DESCRIPTION, NPC.HENZIE,
+        EffectType.PERMANENT, "Henzie Trait - Henzie's Tomb", "Ancient Tomb|UMA|1") {
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
             gainWound(run, ctx);
@@ -185,16 +190,16 @@ public enum NPCEffect implements RogueEffect {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
             addEffectCardToCommandZone(human);
-            RogueEffect.addCardToBattlefield("Ancient Tomb|UMA|1", human);
+            RogueEffect.addCardToBattlefield(getCardReferences().get(0), human);
         }
 
         @Override
         public List<String> getDuplicateProtectedCardReferences() {
-            return ImmutableList.of("Ancient Tomb|UMA|1");
+            return getCardReferences();
         }
     },
     HENZIE_TORMENTOR("npc_henzie_tormentor", "Tormentor",
-        TRAIT_GAIN_DESCRIPTION, NPC.HENZIE,
+        GAIN_TRAIT_DESCRIPTION, NPC.HENZIE,
         EffectType.PERMANENT, "Henzie Trait - Tormentor") {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
@@ -202,7 +207,7 @@ public enum NPCEffect implements RogueEffect {
         }
     },
     HENZIE_CONNECTIONS("npc_henzie_connections", "Henzie's Connections",
-        TRAIT_GAIN_DESCRIPTION, NPC.HENZIE,
+        GAIN_TRAIT_DESCRIPTION, NPC.HENZIE,
         EffectType.PERMANENT, "Henzie Trait - Henzie's Connections") {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
@@ -212,67 +217,59 @@ public enum NPCEffect implements RogueEffect {
 
     // Narset effects
     NARSET_SINS("npc_narset_sins", "Narset's Sins",
-        "Gain the {{Item}}s **Corrupted Powerstone** and **Chaos Capsule**. " +
-            "![[Narset Item - Corrupted Powerstone]] ![[Narset Item - Chaos Capsule]]", NPC.NARSET,
-        EffectType.ONESHOT, null) {
-        private final List<String> items = ImmutableList.of("Narset Item - Corrupted Powerstone", "Narset Item - Chaos Capsule");
-
+        GAIN_ITEM_DESCRIPTION, NPC.NARSET,
+        EffectType.ONESHOT, null, "Narset Item - Corrupted Powerstone", "Narset Item - Chaos Capsule") {
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
-            addCarryCards(run, ctx, items, CarryCardType.ITEM);
+            addCarryCards(run, ctx, getCardReferences(), CarryCardType.ITEM);
         }
 
         @Override
         public boolean isChoiceAvailable(RogueRun run) {
-            return canAddAllCarryCards(run, items);
+            return canAddAllCarryCards(run, getCardReferences());
         }
     },
     NARSET_UTENSILS("npc_narset_utensils", "Narset's Utensils",
-        "Gain the {{Item}}s [[Fractured Powerstone|MOC|1]] and [[Ichor Elixir|MOC|1]].", NPC.NARSET,
-        EffectType.ONESHOT, null) {
+        GAIN_ITEM_DESCRIPTION, NPC.NARSET,
+        EffectType.ONESHOT, null, "Fractured Powerstone|MOC|1", "Ichor Elixir|MOC|1") {
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
-            addCarryCards(run, ctx, ImmutableList.of("Fractured Powerstone|MOC|1", "Ichor Elixir|MOC|1"),
-                CarryCardType.ITEM);
+            addCarryCards(run, ctx, getCardReferences(), CarryCardType.ITEM);
         }
 
         @Override
         public boolean isChoiceAvailable(RogueRun run) {
-            return canAddAllCarryCards(run, ImmutableList.of("Fractured Powerstone", "Ichor Elixir"));
+            return canAddAllCarryCards(run, getReferencedCardNames());
         }
     },
     NARSET_ESCORTS("npc_narset_escorts", "Narset's Escorts",
-        "Gain the {{Fellow}}s [[Roaming Throne|LCI|1]] and [[Walking Ballista|2XM|1]].", NPC.NARSET,
-        EffectType.ONESHOT, null) {
+        GAIN_FELLOW_DESCRIPTION, NPC.NARSET,
+        EffectType.ONESHOT, null, "Roaming Throne|LCI|1", "Walking Ballista|2XM|1") {
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
-            addCarryCards(run, ctx, ImmutableList.of("Roaming Throne|LCI|1", "Walking Ballista|2XM|1"),
-                CarryCardType.FELLOW);
+            addCarryCards(run, ctx, getCardReferences(), CarryCardType.FELLOW);
         }
 
         @Override
         public boolean isChoiceAvailable(RogueRun run) {
-            return canAddAllCarryCards(run, ImmutableList.of("Roaming Throne", "Walking Ballista"));
+            return canAddAllCarryCards(run, getReferencedCardNames());
         }
     },
     NARSET_TRAVELOGUE("npc_narset_travelogue", "Narset's Travelogue",
-        "Add [[Horizon of Progress|M3C|1]] and [[Talon Gates of Madara|M3C|1]] to your deck.", NPC.NARSET,
-        EffectType.ONESHOT, null) {
+        ADD_CARDS_DESCRIPTION, NPC.NARSET,
+        EffectType.ONESHOT, null, "Horizon of Progress|M3C|1", "Talon Gates of Madara|M3C|1") {
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
-            addCardsToDeck(run, ctx,
-                ImmutableList.of("Horizon of Progress|M3C|1", "Talon Gates of Madara|M3C|1"));
+            addCardsToDeck(run, ctx, getCardReferences());
         }
 
         @Override
         public boolean isChoiceAvailable(RogueRun run) {
-            PaperCard horizon = RogueConfig.getCard("Horizon of Progress", "M3C", 1);
-            PaperCard talonGates = RogueConfig.getCard("Talon Gates of Madara", "M3C", 1);
-            return run.canAddCardToDeck(horizon) || run.canAddCardToDeck(talonGates);
+            return canAddAnyCardToDeck(run, getCardReferences());
         }
     },
     NARSET_FARSIGHT("npc_narset_farsight", "Farsight",
-        TRAIT_GAIN_DESCRIPTION, NPC.NARSET,
+        GAIN_TRAIT_DESCRIPTION, NPC.NARSET,
         EffectType.PERMANENT, "Narset Trait - Farsight") {
         @Override
         public void onPathUpdate(PathUpdateContext ctx, RogueRun run) {
@@ -280,8 +277,8 @@ public enum NPCEffect implements RogueEffect {
         }
     },
     NARSET_PASSAGE("npc_narset_passage", "Narset's Passage",
-        TRAIT_GAIN_DESCRIPTION + " Gain a random {{Wound}}. ![[Rogue's Passage|FDC|1]]", NPC.NARSET,
-        EffectType.PERMANENT, "Narset Trait - Narset's Passage") {
+        GAIN_TRAIT_DESCRIPTION + " " + GAIN_WOUND_DESCRIPTION, NPC.NARSET,
+        EffectType.PERMANENT, "Narset Trait - Narset's Passage", "Rogue's Passage|FDC|1") {
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
             gainWound(run, ctx);
@@ -290,22 +287,22 @@ public enum NPCEffect implements RogueEffect {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
             addEffectCardToCommandZone(human);
-            RogueEffect.addCardToBattlefield("Rogue's Passage|FDC|1", human);
+            RogueEffect.addCardToBattlefield(getCardReferences().get(0), human);
         }
 
         @Override
         public List<String> getDuplicateProtectedCardReferences() {
-            return ImmutableList.of("Rogue's Passage|FDC|1");
+            return getCardReferences();
         }
 
         @Override
         public boolean isChoiceAvailable(RogueRun run) {
-            return run.canAddCardToDeck(RogueConfig.getCard("Rogue's Passage", null, null));
+            return canAddAnyCardToDeck(run, getReferencedCardNames());
         }
     },
     NARSET_TOWER("npc_narset_tower", "Narset's Tower",
-        TRAIT_GAIN_DESCRIPTION + " Gain a random {{Wound}}. ![[Reliquary Tower|TDC|1]]", NPC.NARSET,
-        EffectType.PERMANENT, "Narset Trait - Narset's Tower") {
+        GAIN_TRAIT_DESCRIPTION + " " + GAIN_WOUND_DESCRIPTION, NPC.NARSET,
+        EffectType.PERMANENT, "Narset Trait - Narset's Tower", "Reliquary Tower|CMM|1") {
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
             gainWound(run, ctx);
@@ -314,22 +311,22 @@ public enum NPCEffect implements RogueEffect {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
             addEffectCardToCommandZone(human);
-            RogueEffect.addCardToBattlefield("Reliquary Tower|CMM|1", human);
+            RogueEffect.addCardToBattlefield(getCardReferences().get(0), human);
         }
 
         @Override
         public List<String> getDuplicateProtectedCardReferences() {
-            return ImmutableList.of("Reliquary Tower|CMM|1");
+            return getCardReferences();
         }
 
         @Override
         public boolean isChoiceAvailable(RogueRun run) {
-            return run.canAddCardToDeck(RogueConfig.getCard("Reliquary Tower", null, null));
+            return canAddAnyCardToDeck(run, getReferencedCardNames());
         }
     },
     NARSET_VAULT("npc_narset_vault", "Narset's Vault",
-        TRAIT_GAIN_DESCRIPTION + " Gain a random {{Wound}}. ![[Vault of the Archangel|TDC|1]]", NPC.NARSET,
-        EffectType.PERMANENT, "Narset Trait - Narset's Vault") {
+        GAIN_TRAIT_DESCRIPTION + " " + GAIN_WOUND_DESCRIPTION, NPC.NARSET,
+        EffectType.PERMANENT, "Narset Trait - Narset's Vault", "Vault of the Archangel|TDC|1") {
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
             gainWound(run, ctx);
@@ -338,22 +335,22 @@ public enum NPCEffect implements RogueEffect {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
             addEffectCardToCommandZone(human);
-            RogueEffect.addCardToBattlefield("Vault of the Archangel|TDC|1", human);
+            RogueEffect.addCardToBattlefield(getCardReferences().get(0), human);
         }
 
         @Override
         public List<String> getDuplicateProtectedCardReferences() {
-            return ImmutableList.of("Vault of the Archangel|TDC|1");
+            return getCardReferences();
         }
 
         @Override
         public boolean isChoiceAvailable(RogueRun run) {
-            return run.canAddCardToDeck(RogueConfig.getCard("Vault of the Archangel", null, null));
+            return canAddAnyCardToDeck(run, getReferencedCardNames());
         }
     },
     NARSET_WOLF_RUN("npc_narset_wolf_run", "Narset's Wolf Run",
-        TRAIT_GAIN_DESCRIPTION + " Gain a random {{Wound}}. ![[Kessig Wolf Run|TDC|1]]", NPC.NARSET,
-        EffectType.PERMANENT, "Narset Trait - Narset's Wolf Run") {
+        GAIN_TRAIT_DESCRIPTION + " " + GAIN_WOUND_DESCRIPTION, NPC.NARSET,
+        EffectType.PERMANENT, "Narset Trait - Narset's Wolf Run", "Kessig Wolf Run|TDC|1") {
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
             gainWound(run, ctx);
@@ -362,21 +359,21 @@ public enum NPCEffect implements RogueEffect {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
             addEffectCardToCommandZone(human);
-            RogueEffect.addCardToBattlefield("Kessig Wolf Run|TDC|1", human);
+            RogueEffect.addCardToBattlefield(getCardReferences().get(0), human);
         }
 
         @Override
         public List<String> getDuplicateProtectedCardReferences() {
-            return ImmutableList.of("Kessig Wolf Run|TDC|1");
+            return getCardReferences();
         }
 
         @Override
         public boolean isChoiceAvailable(RogueRun run) {
-            return run.canAddCardToDeck(RogueConfig.getCard("Kessig Wolf Run", null, null));
+            return canAddAnyCardToDeck(run, getReferencedCardNames());
         }
     },
     NARSET_CHAOSWALKER("npc_chaoswalker", "Chaoswalker",
-        TRAIT_GAIN_DESCRIPTION, NPC.NARSET,
+        GAIN_TRAIT_DESCRIPTION, NPC.NARSET,
         EffectType.PERMANENT, "Narset Trait - Chaoswalker") {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
@@ -384,7 +381,7 @@ public enum NPCEffect implements RogueEffect {
         }
     },
     NARSET_DARKWALKER("npc_narset_darkwalker", "Darkwalker",
-        TRAIT_GAIN_DESCRIPTION, NPC.NARSET,
+        GAIN_TRAIT_DESCRIPTION, NPC.NARSET,
         EffectType.PERMANENT, "Narset Trait - Darkwalker") {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
@@ -392,7 +389,7 @@ public enum NPCEffect implements RogueEffect {
         }
     },
     NARSET_LIGHTWALKER("npc_narset_lightwalker", "Lightwalker",
-        TRAIT_GAIN_DESCRIPTION, NPC.NARSET,
+        GAIN_TRAIT_DESCRIPTION, NPC.NARSET,
         EffectType.PERMANENT, "Narset Trait - Lightwalker") {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
@@ -400,7 +397,7 @@ public enum NPCEffect implements RogueEffect {
         }
     },
     NARSET_MATTERWALKER("npc_narset_matterwalker", "Matterwalker",
-        TRAIT_GAIN_DESCRIPTION, NPC.NARSET,
+        GAIN_TRAIT_DESCRIPTION, NPC.NARSET,
         EffectType.PERMANENT, "Narset Trait - Matterwalker") {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
@@ -408,7 +405,7 @@ public enum NPCEffect implements RogueEffect {
         }
     },
     NARSET_MINDWALKER("npc_narset_mindwalker", "Mindwalker",
-        TRAIT_GAIN_DESCRIPTION, NPC.NARSET,
+        GAIN_TRAIT_DESCRIPTION, NPC.NARSET,
         EffectType.PERMANENT, "Narset Trait - Mindwalker") {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
@@ -416,7 +413,7 @@ public enum NPCEffect implements RogueEffect {
         }
     },
     NARSET_CHAOSS_PROTECTION("npc_narset_chaoss_protection", "Chaos's Protection",
-        TRAIT_GAIN_DESCRIPTION, NPC.NARSET,
+        GAIN_TRAIT_DESCRIPTION, NPC.NARSET,
         EffectType.PERMANENT, "Narset Trait - Chaos's Protection") {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
@@ -424,7 +421,7 @@ public enum NPCEffect implements RogueEffect {
         }
     },
     NARSET_CHAOTIC_TITHE("npc_narset_chaotic_tithe", "Chaotic Tithe",
-        TRAIT_GAIN_DESCRIPTION, NPC.NARSET,
+        GAIN_TRAIT_DESCRIPTION, NPC.NARSET,
         EffectType.PERMANENT, "Narset Trait - Chaotic Tithe") {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
@@ -432,7 +429,7 @@ public enum NPCEffect implements RogueEffect {
         }
     },
     NARSET_CHAOTIC_TUTOR("npc_narset_chaotic_tutor", "Chaotic Tutor",
-        TRAIT_GAIN_DESCRIPTION, NPC.NARSET,
+        GAIN_TRAIT_DESCRIPTION, NPC.NARSET,
         EffectType.PERMANENT, "Narset Trait - Chaotic Tutor") {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
@@ -440,7 +437,7 @@ public enum NPCEffect implements RogueEffect {
         }
     },
     NARSET_NEGATION_OF_CHAOS("npc_narset_negation_of_chaos", "Negation of Chaos",
-        TRAIT_GAIN_DESCRIPTION, NPC.NARSET,
+        GAIN_TRAIT_DESCRIPTION, NPC.NARSET,
         EffectType.PERMANENT, "Narset Trait - Negation of Chaos") {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
@@ -448,7 +445,7 @@ public enum NPCEffect implements RogueEffect {
         }
     },
     NARSET_WRATH_OF_CHAOS("npc_narset_wrath_of_chaos", "Wrath of Chaos",
-        TRAIT_GAIN_DESCRIPTION, NPC.NARSET,
+        GAIN_TRAIT_DESCRIPTION, NPC.NARSET,
         EffectType.PERMANENT, "Narset Trait - Wrath of Chaos") {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
@@ -458,101 +455,98 @@ public enum NPCEffect implements RogueEffect {
 
     // Tyvar effects
     TYVAR_COMPANIONS("npc_tyvar_companions", "Tyvar's Companions",
-        "Gain the {{Fellow}}s [[Loyal Apprentice|CMM|1]] and [[Loyal Unicorn|CMM|1]].", NPC.TYVAR,
-        EffectType.ONESHOT, null) {
+        GAIN_FELLOW_DESCRIPTION, NPC.TYVAR,
+        EffectType.ONESHOT, null, "Loyal Apprentice|CMM|1", "Loyal Unicorn|CMM|1") {
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
-            addCarryCards(run, ctx, ImmutableList.of("Loyal Apprentice|CMM|1", "Loyal Unicorn|CMM|1"), CarryCardType.FELLOW);
+            addCarryCards(run, ctx, getCardReferences(), CarryCardType.FELLOW);
         }
 
         @Override
         public boolean isChoiceAvailable(RogueRun run) {
-            return canAddAllCarryCards(run, ImmutableList.of("Loyal Apprentice", "Loyal Unicorn"));
+            return canAddAllCarryCards(run, getReferencedCardNames());
         }
     },
     TYVAR_FOLLOWERS("npc_tyvar_followers", "Tyvar's Followers",
-        "Gain the {{Fellow}}s [[Loyal Guardian|CMM|1]] and [[Loyal Subordinate|CMM|1]].", NPC.TYVAR,
-        EffectType.ONESHOT, null) {
+        GAIN_FELLOW_DESCRIPTION, NPC.TYVAR,
+        EffectType.ONESHOT, null, "Loyal Guardian|CMM|1", "Loyal Subordinate|CMM|1") {
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
-            addCarryCards(run, ctx, ImmutableList.of("Loyal Guardian|CMM|1", "Loyal Subordinate|CMM|1"), CarryCardType.FELLOW);
+            addCarryCards(run, ctx, getCardReferences(), CarryCardType.FELLOW);
         }
 
         @Override
         public boolean isChoiceAvailable(RogueRun run) {
-            return canAddAllCarryCards(run, ImmutableList.of("Loyal Guardian", "Loyal Subordinate"));
+            return canAddAllCarryCards(run, getReferencedCardNames());
         }
     },
     TYVAR_PETS("npc_tyvar_pets", "Tyvar's Pets",
-        "Gain the {{Fellow}}s [[Loyal Drake|CMM|1]] and [[Loyal Unicorn|CMM|1]].", NPC.TYVAR,
-        EffectType.ONESHOT, null) {
+        GAIN_FELLOW_DESCRIPTION, NPC.TYVAR,
+        EffectType.ONESHOT, null, "Loyal Drake|CMM|1", "Loyal Unicorn|CMM|1") {
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
-            addCarryCards(run, ctx, ImmutableList.of("Loyal Drake|CMM|1", "Loyal Unicorn|CMM|1"), CarryCardType.FELLOW);
+            addCarryCards(run, ctx, getCardReferences(), CarryCardType.FELLOW);
         }
 
         @Override
         public boolean isChoiceAvailable(RogueRun run) {
-            return canAddAllCarryCards(run, ImmutableList.of("Loyal Drake", "Loyal Unicorn"));
+            return canAddAllCarryCards(run, getReferencedCardNames());
         }
     },
     TYVAR_ARMORY("npc_tyvar_armory", "Tyvar's Armory",
-        "Gain the {{Item}}s [[Commander's Sphere|CMM|1]] and [[Commander's Plate|CMR|1]].", NPC.TYVAR,
-        EffectType.ONESHOT, null) {
+        GAIN_ITEM_DESCRIPTION, NPC.TYVAR,
+        EffectType.ONESHOT, null, "Commander's Sphere|CMM|1", "Commander's Plate|CMR|1") {
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
-            addCarryCards(run, ctx, ImmutableList.of("Commander's Sphere|CMM|1", "Commander's Plate|CMR|1"), CarryCardType.ITEM);
+            addCarryCards(run, ctx, getCardReferences(), CarryCardType.ITEM);
         }
 
         @Override
         public boolean isChoiceAvailable(RogueRun run) {
-            return canAddAllCarryCards(run, ImmutableList.of("Commander's Sphere", "Commander's Plate"));
+            return canAddAllCarryCards(run, getReferencedCardNames());
         }
     },
     TYVAR_LOADOUT("npc_tyvar_loadout", "Tyvar's Loadout",
-        "Gain the {{Item}}s [[Skullclamp|MSC|2]] and [[Swiftfoot Boots|FDN|2]].", NPC.TYVAR,
-        EffectType.ONESHOT, null) {
+        GAIN_ITEM_DESCRIPTION, NPC.TYVAR,
+        EffectType.ONESHOT, null, "Skullclamp|MSC|2", "Swiftfoot Boots|FDN|2") {
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
-            addCarryCards(run, ctx, ImmutableList.of("Skullclamp|MSC|2", "Swiftfoot Boots|FDN|2"),
-                CarryCardType.ITEM);
+            addCarryCards(run, ctx, getCardReferences(), CarryCardType.ITEM);
         }
 
         @Override
         public boolean isChoiceAvailable(RogueRun run) {
-            return canAddAllCarryCards(run, ImmutableList.of("Skullclamp", "Swiftfoot Boots"));
+            return canAddAllCarryCards(run, getReferencedCardNames());
         }
     },
     TYVAR_RESPITE("npc_tyvar_respite", "Tyvar's Respite",
-        "Gain the {{Item}}s [[Campfire|CMM|1]] and [[Tome of Legends|MKC|1]].", NPC.TYVAR,
-        EffectType.ONESHOT, null) {
+        GAIN_ITEM_DESCRIPTION, NPC.TYVAR,
+        EffectType.ONESHOT, null, "Campfire|CMM|1", "Tome of Legends|MKC|1") {
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
-            addCarryCards(run, ctx, ImmutableList.of("Campfire|CMM|1", "Tome of Legends|MKC|1"), CarryCardType.ITEM);
+            addCarryCards(run, ctx, getCardReferences(), CarryCardType.ITEM);
         }
 
         @Override
         public boolean isChoiceAvailable(RogueRun run) {
-            return canAddAllCarryCards(run, ImmutableList.of("Campfire|CMM|1", "Tome of Legends|MKC|1"));
+            return canAddAllCarryCards(run, getCardReferences());
         }
     },
     TYVAR_STAPLES("npc_tyvar_staples", "Tyvar's Staples",
-        "Add a [[Sol Ring|CMM|2]] and [[Arcane Signet|CMM|2]] to your deck.", NPC.TYVAR,
-        EffectType.ONESHOT, null) {
+        "Add a %s to your deck.", NPC.TYVAR,
+        EffectType.ONESHOT, null, "Sol Ring|CMM|2", "Arcane Signet|CMM|2") {
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
-            addCardsToDeck(run, ctx, ImmutableList.of("Sol Ring|CMM|2", "Arcane Signet|CMM|2"));
+            addCardsToDeck(run, ctx, getCardReferences());
         }
 
         @Override
         public boolean isChoiceAvailable(RogueRun run) {
-            PaperCard solRing = RogueConfig.getCard("Sol Ring", null, null);
-            PaperCard arcaneSignet = RogueConfig.getCard("Arcane Signet", null, null);
-            return run.canAddCardToDeck(solRing) || run.canAddCardToDeck(arcaneSignet);
+            return canAddAnyCardToDeck(run, getReferencedCardNames());
         }
     },
     TYVAR_AUGMENTED("npc_tyvar_augmented_commander", "Augmented Commander",
-        TRAIT_GAIN_DESCRIPTION, NPC.TYVAR,
+        GAIN_TRAIT_DESCRIPTION, NPC.TYVAR,
         EffectType.PERMANENT, "Tyvar Trait - Augmented Commander") {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
@@ -560,7 +554,7 @@ public enum NPCEffect implements RogueEffect {
         }
     },
     TYVAR_BASTION("npc_tyvar_bastion_commander", "Bastion Commander",
-        TRAIT_GAIN_DESCRIPTION, NPC.TYVAR,
+        GAIN_TRAIT_DESCRIPTION, NPC.TYVAR,
         EffectType.PERMANENT, "Tyvar Trait - Bastion Commander") {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
@@ -568,7 +562,7 @@ public enum NPCEffect implements RogueEffect {
         }
     },
     TYVAR_BLOODSWORN("npc_tyvar_bloodsworn_commander", "Bloodsworn Commander",
-        TRAIT_GAIN_DESCRIPTION, NPC.TYVAR,
+        GAIN_TRAIT_DESCRIPTION, NPC.TYVAR,
         EffectType.PERMANENT, "Tyvar Trait - Bloodsworn Commander") {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
@@ -576,7 +570,7 @@ public enum NPCEffect implements RogueEffect {
         }
     },
     TYVAR_BRAWLER("npc_tyvar_brawler_commander", "Brawler Commander",
-        TRAIT_GAIN_DESCRIPTION, NPC.TYVAR,
+        GAIN_TRAIT_DESCRIPTION, NPC.TYVAR,
         EffectType.PERMANENT, "Tyvar Trait - Brawler Commander") {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
@@ -584,7 +578,7 @@ public enum NPCEffect implements RogueEffect {
         }
     },
     TYVAR_CHARLATAN("npc_tyvar_charlatan_commander", "Charlatan Commander",
-        TRAIT_GAIN_DESCRIPTION, NPC.TYVAR,
+        GAIN_TRAIT_DESCRIPTION, NPC.TYVAR,
         EffectType.PERMANENT, "Tyvar Trait - Charlatan Commander") {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
@@ -592,7 +586,7 @@ public enum NPCEffect implements RogueEffect {
         }
     },
     TYVAR_CHEF("npc_tyvar_chef_commander", "Master Chef Commander",
-        TRAIT_GAIN_DESCRIPTION, NPC.TYVAR,
+        GAIN_TRAIT_DESCRIPTION, NPC.TYVAR,
         EffectType.PERMANENT, "Tyvar Trait - Master Chef Commander") {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
@@ -600,7 +594,7 @@ public enum NPCEffect implements RogueEffect {
         }
     },
     TYVAR_CRIMINAL("npc_tyvar_criminal_commander", "Criminal Commander",
-        TRAIT_GAIN_DESCRIPTION, NPC.TYVAR,
+        GAIN_TRAIT_DESCRIPTION, NPC.TYVAR,
         EffectType.PERMANENT, "Tyvar Trait - Criminal Commander") {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
@@ -608,7 +602,7 @@ public enum NPCEffect implements RogueEffect {
         }
     },
     TYVAR_CULTIST("npc_tyvar_cultist_commander", "Cultist Commander",
-        TRAIT_GAIN_DESCRIPTION, NPC.TYVAR,
+        GAIN_TRAIT_DESCRIPTION, NPC.TYVAR,
         EffectType.PERMANENT, "Tyvar Trait - Cultist Commander") {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
@@ -616,7 +610,7 @@ public enum NPCEffect implements RogueEffect {
         }
     },
     TYVAR_FLAME("npc_tyvar_flame_commander", "Flame Commander",
-        TRAIT_GAIN_DESCRIPTION, NPC.TYVAR,
+        GAIN_TRAIT_DESCRIPTION, NPC.TYVAR,
         EffectType.PERMANENT, "Tyvar Trait - Flame Commander") {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
@@ -624,7 +618,7 @@ public enum NPCEffect implements RogueEffect {
         }
     },
     TYVAR_SAGE("npc_tyvar_sage_commander", "Sage Commander",
-        TRAIT_GAIN_DESCRIPTION, NPC.TYVAR,
+        GAIN_TRAIT_DESCRIPTION, NPC.TYVAR,
         EffectType.PERMANENT, "Tyvar Trait - Sage Commander") {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
@@ -632,8 +626,8 @@ public enum NPCEffect implements RogueEffect {
         }
     },
     TYVAR_BEACON("npc_tyvar_beacon", "Tyvar's Beacon",
-        TRAIT_GAIN_DESCRIPTION + " Gain a random {{Wound}}. ![[Command Beacon|OTC|1]]", NPC.TYVAR,
-        EffectType.PERMANENT, "Tyvar Trait - Tyvar's Beacon") {
+        GAIN_TRAIT_DESCRIPTION + " " + GAIN_WOUND_DESCRIPTION, NPC.TYVAR,
+        EffectType.PERMANENT, "Tyvar Trait - Tyvar's Beacon", "Command Beacon|OTC|1") {
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
             gainWound(run, ctx);
@@ -642,17 +636,17 @@ public enum NPCEffect implements RogueEffect {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
             addEffectCardToCommandZone(human);
-            RogueEffect.addCardToBattlefield("Command Beacon|OTC|1", human);
+            RogueEffect.addCardToBattlefield(getCardReferences().get(0), human);
         }
 
         @Override
         public List<String> getDuplicateProtectedCardReferences() {
-            return ImmutableList.of("Command Beacon");
+            return getReferencedCardNames();
         }
     },
     TYVAR_PALACE("npc_tyvar_palace", "Tyvar's Palace",
-        TRAIT_GAIN_DESCRIPTION + " Gain a random {{Wound}}. ![[Opal Palace|SOC|1]]", NPC.TYVAR,
-        EffectType.PERMANENT, "Tyvar Trait - Tyvar's Palace") {
+        GAIN_TRAIT_DESCRIPTION + " " + GAIN_WOUND_DESCRIPTION, NPC.TYVAR,
+        EffectType.PERMANENT, "Tyvar Trait - Tyvar's Palace", "Opal Palace|SOC|1") {
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
             gainWound(run, ctx);
@@ -661,17 +655,17 @@ public enum NPCEffect implements RogueEffect {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
             addEffectCardToCommandZone(human);
-            RogueEffect.addCardToBattlefield("Opal Palace|SOC|1", human);
+            RogueEffect.addCardToBattlefield(getCardReferences().get(0), human);
         }
 
         @Override
         public List<String> getDuplicateProtectedCardReferences() {
-            return ImmutableList.of("Opal Palace");
+            return getReferencedCardNames();
         }
     },
     TYVAR_SANCTUM("npc_tyvar_sanctum", "Tyvar's Sanctum",
-        TRAIT_GAIN_DESCRIPTION + " Gain a random {{Wound}}. ![[Sanctum of Eternity|C19|1]]", NPC.TYVAR,
-        EffectType.PERMANENT, "Tyvar Trait - Tyvar's Sanctum") {
+        GAIN_TRAIT_DESCRIPTION + " " + GAIN_WOUND_DESCRIPTION, NPC.TYVAR,
+        EffectType.PERMANENT, "Tyvar Trait - Tyvar's Sanctum", "Sanctum of Eternity|C19|1") {
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
             gainWound(run, ctx);
@@ -680,17 +674,17 @@ public enum NPCEffect implements RogueEffect {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
             addEffectCardToCommandZone(human);
-            RogueEffect.addCardToBattlefield("Sanctum of Eternity|C19|1", human);
+            RogueEffect.addCardToBattlefield(getCardReferences().get(0), human);
         }
 
         @Override
         public List<String> getDuplicateProtectedCardReferences() {
-            return ImmutableList.of("Sanctum of Eternity");
+            return getReferencedCardNames();
         }
     },
     TYVAR_WAR_ROOM("npc_tyvar_war_room", "Tyvar's War Room",
-        TRAIT_GAIN_DESCRIPTION + " Gain a random {{Wound}}. ![[War Room|FDC|1]]", NPC.TYVAR,
-        EffectType.PERMANENT, "Tyvar Trait - Tyvar's War Room") {
+        GAIN_TRAIT_DESCRIPTION + " " + GAIN_WOUND_DESCRIPTION, NPC.TYVAR,
+        EffectType.PERMANENT, "Tyvar Trait - Tyvar's War Room", "War Room|FDC|1") {
         @Override
         public void applyEffect(RogueRun run, EffectResultContext ctx) {
             gainWound(run, ctx);
@@ -699,12 +693,12 @@ public enum NPCEffect implements RogueEffect {
         @Override
         public void onMatchStart(RegisteredPlayer human, RegisteredPlayer opponent, RogueRun run) {
             addEffectCardToCommandZone(human);
-            RogueEffect.addCardToBattlefield("War Room|FDC|1", human);
+            RogueEffect.addCardToBattlefield(getCardReferences().get(0), human);
         }
 
         @Override
         public List<String> getDuplicateProtectedCardReferences() {
-            return ImmutableList.of("War Room");
+            return getReferencedCardNames();
         }
     };
 
@@ -714,15 +708,17 @@ public enum NPCEffect implements RogueEffect {
     private final NPC ownerNpc;
     private final EffectType effectType;
     private final String effectCardReference;
+    private final List<String> cardReferences;
 
     NPCEffect(String id, String displayName, String description, NPC ownerNpc, EffectType effectType,
-              String effectCardReference) {
+              String effectCardReference, String... cardReferences) {
         this.id = id;
         this.displayName = displayName;
         this.description = description;
         this.ownerNpc = ownerNpc;
         this.effectType = effectType;
         this.effectCardReference = effectCardReference;
+        this.cardReferences = ImmutableList.copyOf(cardReferences);
     }
 
     @Override
@@ -739,6 +735,17 @@ public enum NPCEffect implements RogueEffect {
 
     @Override
     public String getEffectCardReference() { return effectCardReference; }
+
+    @Override
+    public List<String> getCardReferences() { return cardReferences; }
+
+    final List<String> getReferencedCardNames() {
+        return cardReferences.stream().map(TextHelper::extractCardNameFromReference).collect(Collectors.toList());
+    }
+
+    private static boolean canAddAnyCardToDeck(RogueRun run, List<String> references) {
+        return references.stream().map(RogueEffect::resolveCardReference).anyMatch(run::canAddCardToDeck);
+    }
 
     public NPC getOwnerNpc() { return ownerNpc; }
 

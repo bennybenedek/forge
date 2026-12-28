@@ -10,9 +10,11 @@ import forge.game.player.RegisteredPlayer;
 import forge.item.IPaperCard;
 import forge.item.PaperCard;
 import forge.util.Aggregates;
+import forge.util.Lang;
 import forge.util.MyRandom;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -27,8 +29,12 @@ import java.util.stream.Collectors;
  */
 public interface RogueEffect {
 
-    String TRAIT_GAIN_DESCRIPTION = "Gain the {{Trait}} %s.";
-    String ITEM_GAIN_DESCRIPTION = "Gain the {{Item}} %s.";
+    String GAIN_TRAIT_DESCRIPTION = "Gain the {{Trait}} %s.";
+    // The first argument is the linked list of names, the second is the plural suffix.
+    String GAIN_ITEM_DESCRIPTION = "Gain the {{Item}}%2$s %1$s.";
+    String GAIN_FELLOW_DESCRIPTION = "Gain the {{Fellow}}%2$s %1$s.";
+    String GAIN_WOUND_DESCRIPTION = "Gain a random {{Wound}}.";
+    String ADD_CARDS_DESCRIPTION = "Add %s to your deck.";
     String ACCEPT = "Accept";
     String INSUFFICIENT_GOLD = "You don't have enough Gold.";
     String INSUFFICIENT_MAX_LIFE = "You don't have enough Max. Life.";
@@ -55,6 +61,9 @@ public interface RogueEffect {
     /** Optional representative card reference used for UI and runtime behavior. */
     default String getEffectCardReference() { return null; }
 
+    /** Additional cards in preview order. The effect decides how they enter play. */
+    default List<String> getCardReferences() { return ImmutableList.of(); }
+
     /** Cards this effect provides outside the deck but should still block singleton deck rewards. */
     default List<String> getDuplicateProtectedCardReferences() { return ImmutableList.of(); }
 
@@ -69,17 +78,13 @@ public interface RogueEffect {
 
     /** Paper card associated with an effect, resolved from the optional reference token. */
     default PaperCard getEffectCard() {
-        String effectCardReference = getEffectCardReference();
-        if (StringUtils.isBlank(effectCardReference)) {
-            return null;
-        }
+        return resolveCardReference(getEffectCardReference());
+    }
 
-        CardReference effectCardReferenceParts = TextHelper.parseCardReference(effectCardReference);
-        if (effectCardReferenceParts.cardName().isEmpty()) {
-            return null;
-        }
-        return RogueConfig.getCard(effectCardReferenceParts.cardName(),
-            effectCardReferenceParts.setCode(), effectCardReferenceParts.artIndex());
+    static PaperCard resolveCardReference(String token) {
+        CardReference reference = TextHelper.parseCardReference(token);
+        return reference.cardName().isEmpty() ? null
+            : RogueConfig.getCard(reference.cardName(), reference.setCode(), reference.artIndex());
     }
 
     /** Human-facing display name derived from an effect card reference when needed. */
@@ -87,17 +92,19 @@ public interface RogueEffect {
         return TextHelper.extractEffectCardDisplayNameFromReference(getEffectCardReference());
     }
 
-    /** Resolves a `%s` placeholder in description text to the formatted effect-card mention, if available. */
+    /** Link the representative card when present, otherwise the whole group of associated cards. */
     default String formatEffectCardDescription(String description) {
-        if (description == null || !description.contains("%s")) {
+        if (description == null || (!description.contains("%s") && !description.contains("%1$s"))) {
             return description;
         }
 
-        String effectCardDisplayName = getEffectCardDisplayName();
-        if (StringUtils.isBlank(effectCardDisplayName)) {
-            return description;
+        String representative = getEffectCardReference();
+        List<String> visible = StringUtils.isBlank(representative) ? getCardReferences() : ImmutableList.of(representative);
+        if (visible.isEmpty()) {
+            throw new IllegalStateException("Missing card reference for " + getId());
         }
-        return String.format(description, "**" + effectCardDisplayName + "**");
+        String names = Lang.joinHomogenous(visible, token -> "[[" + token + "]]");
+        return String.format(description, names, visible.size() == 1 ? "" : "s");
     }
 
     /** Description for tooltips and display text. */
@@ -181,24 +188,23 @@ public interface RogueEffect {
         return "";
     }
 
-    /** Preview references parsed from raw description plus the optional effect-card preview. */
+    /** Declared cards first, followed by any other inline previews and keyword hints. */
     default List<PreviewReference> getPreviewReferences() {
-        List<PreviewReference> references = new ArrayList<>(TextHelper.extractPreviewReferences(getRawDescription()));
-        String effectCardReference = getEffectCardReference();
-        if (StringUtils.isBlank(effectCardReference)) {
-            return references;
+        Set<String> cards = new LinkedHashSet<>();
+        String representative = getEffectCardReference();
+        if (StringUtils.isNotBlank(representative)) {
+            cards.add(representative);
         }
+        cards.addAll(getCardReferences());
 
-        String effectCardDisplayName = TextHelper.extractCardNameFromReference(effectCardReference);
-        if (effectCardDisplayName.isEmpty()) {
-            return references;
+        List<PreviewReference> references = new ArrayList<>();
+        for (String token : cards) {
+            references.add(new PreviewReference(PreviewReferenceType.CARD, token, references.size()));
         }
-
-        boolean alreadyReferenced = references.stream()
-            .anyMatch(reference -> reference.type() == PreviewReferenceType.CARD
-                && effectCardDisplayName.equals(TextHelper.extractCardNameFromReference(reference.token())));
-        if (!alreadyReferenced) {
-            references.add(0, new PreviewReference(PreviewReferenceType.CARD, effectCardReference, 0));
+        for (PreviewReference reference : TextHelper.extractPreviewReferences(getRawDescription())) {
+            if (reference.type() != PreviewReferenceType.CARD || cards.add(reference.token())) {
+                references.add(new PreviewReference(reference.type(), reference.token(), references.size()));
+            }
         }
         return references;
     }

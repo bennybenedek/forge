@@ -168,7 +168,7 @@ public final class RogueButtonHelper {
 
   private static String extractHighlightToken(PreviewReference reference, PreviewReferenceType type) {
     if (type == PreviewReferenceType.CARD) {
-      return TextHelper.extractCardNameFromReference(reference.token());
+      return TextHelper.extractEffectCardDisplayNameFromReference(reference.token());
     }
     return reference.token() == null ? "" : reference.token().trim();
   }

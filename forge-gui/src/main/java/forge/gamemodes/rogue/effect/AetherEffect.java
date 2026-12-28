@@ -405,6 +405,12 @@ public enum AetherEffect implements RogueEffect {
     public String getEffectCardReference() { return effectCardReference; }
 
     @Override
+    public String getEffectCardDisplayName() {
+        // Ranked Aetherworks have no unranked card to look up.
+        return effectCardReference == null ? "" : displayName;
+    }
+
+    @Override
     public PaperCard getEffectCard() {
         return null;
     }
