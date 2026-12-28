@@ -494,10 +494,6 @@ public class RogueMetaProgress {
         return getStatValue(RogueStats.MAX_LIFE.getConditionKey());
     }
 
-    public int getMaxCreaturePowerAtMatchEnd() {
-        return getStatValue(RogueStats.MAX_CREATURE_POWER.getConditionKey());
-    }
-
     public int getMaxGoldInRun() {
         return getStatValue(RogueStats.MAX_GOLD.getConditionKey());
     }
